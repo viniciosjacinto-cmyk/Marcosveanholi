@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interconsulta</title>
+<meta name="claude:search" content="Ferramenta para redigir interconsultas no padrão Tasy do HSP: escolhe-se a especialidade e o motivo, cola-se os dados do paciente (campos ou a nota padronizada) e sai o parágrafo de 5 a 7 linhas com abertura, foco da especialidade e fechamento Solicito avaliação. Faixa verde-menta à esquerda para os dados, folha com o texto à direita, pendências em âmbar embaixo. Também chamada de gerador de IC, parecer ou pedido de avaliação.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+/* VOICE  work tool, calm and clinical; nothing decorative
+   IDEA   the patient data goes in on the left, the request to the consultant comes out on the right as one paragraph
+   PICTURE the paragraph sheet, exactly what pastes into Tasy, with the pendências under it
+   COLOUR white ground, black ink, one mint field for the input side, a small amber for pendências; night: black with mint ink
+   TYPE   Space Grotesk 700 + Inter; the sheet in Arial like the record
+   LAYOUT laptop: header row, mint input column left (especialidade, motivo, dados), sheet + pendências right; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#000000);--ink:light-dark(#0a0a0a,#f1f4f2);--field:light-dark(#b8f5d0,#0b1a12);--fink:light-dark(#0a0a0a,#b8f5d0);--sheet:light-dark(#ffffff,#0a0a0a);--rule:light-dark(#0a0a0a,#2c3d33);--muted:light-dark(#36443b,#a3b4aa);--btn:light-dark(#0a0a0a,#b8f5d0);--btnink:light-dark(#b8f5d0,#000000);--warn:light-dark(#9a4a00,#ffc46b);--warnbg:light-dark(#fff6e8,#1d1406)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+button,select,input{font:600 15px/1 Inter,system-ui,sans-serif;min-height:44px;border-radius:10px}
+button,select{cursor:pointer}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>if (/[?&]embed=1(&|$)/.test(location.search)) document.documentElement.classList.add('embed');</script>
+</head>
+<body>
+<style>
+.wrap{max-width:1280px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,16px) 28px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:0 0 6px;--claude-color:var(--ink);--claude-background:transparent;--claude-font-family:Inter,system-ui,sans-serif}
+.top h1{font:700 clamp(30px,4vw,42px)/1.05 "Space Grotesk",Inter,system-ui,sans-serif;letter-spacing:-.02em;margin:0;flex:1 1 auto;text-wrap:balance}
+.hublink{font-size:14px;font-weight:600;color:var(--ink);text-underline-offset:3px;display:inline-flex;align-items:center;min-height:44px}
+.hublink[hidden]{display:none}
+.hublink:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
+.embed .top,.embed .lede,.embed .foot2{display:none}
+.embed .wrap{padding:12px max(2vw,12px) 10px}
+.embed .main{height:calc(100svh - 60px);min-height:520px}
+.embed .foot{margin-top:8px}
+@media(max-width:700px){.embed .main{height:auto;min-height:0}}
+.lede{margin:0 0 18px;max-width:76ch;color:var(--muted)}
+</style>
+<div class="wrap">
+<header class="top"><h1>Interconsulta</h1><a class="hublink" id="hubLink" href="../ferramentas/" hidden>Todas as ferramentas</a></header>
+<p class="lede">Escolha a especialidade, diga o que você quer dela e cole os dados do paciente — em campos ou a nota já padronizada. Sai o parágrafo da IC no padrão do HSP: abertura, o que a especialidade precisa para decidir e o fechamento "Solicito avaliação da…".</p>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);column-gap:24px;height:min(78svh,860px);min-height:580px}
+.inp{background:var(--field);color:var(--fink);border-radius:14px;padding:16px 16px 14px;display:flex;flex-direction:column;gap:8px}
+.inrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.inrow select,.inp input{background:var(--sheet);color:var(--ink);border:1px solid var(--rule);padding:0 12px;font-weight:600}
+.inp input{font-weight:400;padding:0 12px}
+.inrow input{flex:1 1 200px}
+.inp input[hidden]{display:none}
+.lbl{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}
+.lbl input{width:100%}
+.sample{margin:0;font-size:13px;opacity:.8}
+.sample[hidden]{display:none}
+textarea{flex:1;width:100%;resize:none;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink);background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:12px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pri{background:var(--btn);color:var(--btnink);border:0;padding:0 18px}
+.sec{background:transparent;color:var(--fink);border:1px solid var(--fink);padding:0 16px}
+button:disabled{opacity:.45;cursor:not-allowed}
+#iarow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#iarow[hidden]{display:none}
+#nivel{background:transparent;color:var(--fink);border:1px solid var(--fink);padding:0 10px}
+.linkbtn{display:inline-flex;align-items:center;min-height:44px;border-radius:10px;font:600 15px/1 Inter,system-ui,sans-serif;text-decoration:none}
+.linkbtn[hidden]{display:none}
+.linkbtn:focus-visible,.foot2 a:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
+.hint{margin:0;font-size:13px;line-height:1.45}
+#iast{margin:0;font-size:14px;font-weight:600;min-height:1.4em}
+@media(max-width:700px){
+.main{grid-template-columns:minmax(0,1fr);height:auto;min-height:0;row-gap:16px}
+textarea{flex:none;height:36svh;font-size:16px}
+.inp input{font-size:16px}
+}
+</style>
+<div class="main">
+<section class="inp" aria-label="Dados da interconsulta">
+<div class="inrow">
+<select id="esp" aria-label="Especialidade">
+<option value="">Especialidade: escolha</option>
+<option>Oncologia</option>
+<option>Infectologia</option>
+<option>Cardiologia</option>
+<option>Hematologia</option>
+<option>Gastro</option>
+<option>Pneumologia</option>
+<option>Neurologia</option>
+<option>Urologia</option>
+<option>Nefrologia</option>
+<option>Cirurgia Vascular</option>
+<option>Ginecologia</option>
+<option>Endocrinologia</option>
+<option>Clínica Médica</option>
+<option value="__outra">Outra…</option>
+</select>
+<input id="espOutra" type="text" placeholder="Qual especialidade?" aria-label="Outra especialidade" autocomplete="off" hidden>
+</div>
+<label class="lbl" for="motivo">O que você quer do especialista
+<input id="motivo" type="text" autocomplete="off" placeholder="Ex.: ajuste de antibioticoterapia conforme culturas">
+</label>
+<p class="sample" id="sample">Exemplo fictício da skill. Cole por cima os dados do seu paciente, em campos ou a nota padronizada.</p>
+<textarea id="src" spellcheck="false" aria-label="Dados do paciente" aria-describedby="sample">Especialidade: Oncologia
+Procedimento: Gastrectomia total + linfadenectomia D2 + esofagojejunostomia T-L + reconstrução em Y de Roux + DC
+Data: 14/10/25
+Diagnóstico: Adenocarcinoma gástrico em incisura angular (T3N0M0)
+História clínica: epigastralgia crônica com perda ponderal de 10 kg no último ano
+Comorbidades: HAS
+Medicações: losartana 50 mg/dia
+Exames: EDA e AP confirmando adenocarcinoma difuso em anel de sinete
+Motivo: Definição de conduta adjuvante pós-operatória</textarea>
+<div class="acts">
+<div id="iarow" hidden>
+<button id="ia" class="pri" type="button">Redigir com IA</button>
+<select id="nivel" aria-label="Modelo da IA"><option value="default">Padrão</option><option value="complex">Máximo</option><option value="quick">Rápido</option></select>
+</div>
+<a id="iaLink" class="pri linkbtn" href="#" target="_blank" rel="noopener" hidden>Redigir com IA no Claude</a>
+<button id="modelo" class="sec" type="button">Modelo de campos</button>
+<button id="limpar" class="sec" type="button">Limpar</button>
+</div>
+<p id="iast" role="status" aria-live="polite"></p>
+<p class="hint" id="hint">Versão local: monta a IC na hora a partir de campos ou da nota padronizada, sem enviar nada.</p>
+</section>
+
+<style>
+.right{display:flex;flex-direction:column;gap:12px;min-height:0}
+.prev{flex:1;background:var(--sheet);border:1px solid var(--rule);border-radius:14px;display:flex;flex-direction:column;overflow:hidden;min-height:0}
+.prevhead{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 12px 10px 18px;border-bottom:1px solid var(--rule)}
+.prevhead strong{font-weight:600;margin-right:auto}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:10px;overflow:hidden}
+.seg[hidden]{display:none}
+.seg button{min-height:36px;border:0;border-radius:0;background:transparent;color:var(--ink);padding:0 12px;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--btn);color:var(--btnink)}
+#cnt{font-size:13px;color:var(--muted);white-space:nowrap}
+#out{flex:1;overflow:auto;padding:16px 20px 22px;font:15px/1.6 Arial,Helvetica,sans-serif;overflow-wrap:anywhere}
+#out p{margin:0}
+#out .empty{color:var(--muted);font-family:Inter,system-ui,sans-serif}
+#out.streaming{opacity:.85}
+.prev.ok{animation:ok .9s ease-out}
+@keyframes ok{from{box-shadow:0 0 0 5px var(--btn)}to{box-shadow:0 0 0 0 transparent}}
+#st{margin:0;padding:0 18px 10px;font-size:14px;font-weight:600}
+#st:empty{display:none}
+.pontos{background:var(--warnbg);border:1px solid var(--rule);border-radius:14px;padding:12px 18px;max-height:40%;overflow:auto;flex:none}
+.pontos h2{margin:0 0 6px;font:600 15px/1.3 Inter,system-ui,sans-serif;color:var(--warn)}
+.pontos ul{margin:0;padding-left:20px;font-size:14px;line-height:1.5}
+.pontos li{margin:2px 0}
+.pontos li::marker{color:var(--warn)}
+.pontos .none{margin:0;font-size:14px;color:var(--muted);list-style:none}
+@media(max-width:700px){.prev{min-height:300px}#out{overflow:visible}.pontos{max-height:none}#cp{flex:1 1 100%}}
+</style>
+<div class="right">
+<section class="prev" id="prev" aria-label="Texto da interconsulta">
+<div class="prevhead">
+<strong id="ptitle">Interconsulta</strong>
+<div class="seg" id="seg" hidden><button type="button" data-v="local" aria-pressed="true">Local</button><button type="button" data-v="ia" aria-pressed="false">IA</button></div>
+<span id="cnt"></span>
+<button id="cp" class="pri" type="button">Copiar texto</button>
+</div>
+<p id="st" role="status" aria-live="polite"></p>
+<div id="out"></div>
+</section>
+<section class="pontos" aria-label="Pendências">
+<h2>Pendências (fora do texto)</h2>
+<ul id="pl"></ul>
+</section>
+</div>
+</div>
+
+<style>
+.foot{margin:16px 0 0;font-size:13px;color:var(--muted);max-width:90ch}
+.foot2{margin:6px 0 0;font-size:13px;color:var(--muted)}
+.foot2 a{color:var(--ink)}
+.foot2[hidden]{display:none}
+</style>
+<p class="foot" id="foot">Tudo roda neste navegador: os dados não são enviados nem salvos. Atalho: Ctrl+Enter copia o texto.</p>
+<p class="foot2" id="ghRow" hidden>Versão offline, sem IA, para abrir em qualquer computador: <a id="ghLink" href="#" target="_blank" rel="noopener"></a></p>
+</div>
+
+<script id="skill" type="application/json">null</script>
+<script>
+/* Interconsulta — motor local (sem rede), no padrão da skill interconsultas-hsp.
+   Monta o parágrafo a partir de campos ("Procedimento:", "Data:", "Diagnóstico:"…) ou de uma nota já padronizada
+   (# HD:, - PO …, > indicação, # HPMA:, - AP:, - MUC:, labs, imagem, microbiologia, antimicrobianos, anatomopatológico).
+   ICX.process(texto, {esp, motivo, hoje}) -> {text, avisos, origem} */
+(function (root) {
+'use strict';
+const squash = s => String(s || '').replace(/[ \t\u00a0]+/g, ' ').trim();
+const fold = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const lcw = s => s.replace(/^(\s*)(\p{Lu})(?=\p{Ll})/u, (m, a, b) => a + b.toLowerCase());
+const cap1 = s => s.replace(/^(\s*)(\p{Ll})/u, (m, a, b) => a + b.toUpperCase());
+const dot = s => { s = squash(s).replace(/[;,]\s*$/, ''); return s ? (/[.!?]$/.test(s) ? s : s + '.') : ''; };
+const joinE = a => a.length <= 1 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1];
+
+const FOCO = {
+  Oncologia: { hist: false, img: /tc|tomograf|rm|resson|pet|cintil|colonosc|eda|endosc/i, labs: ['CEA', 'CA 19-9', 'CA 125', 'AFP', 'Alb'], ap: true, need: [[/anatomopatol|\bap\b.*(adeno|carcin)|histol|estadiamento|p?t[0-4x]\s*n[0-3x]|aguardando resultado/i, 'anatomopatológico (ou sua pendência) e estadiamento']] },
+  Infectologia: { hist: true, img: /tc|usg|rx|eco/i, labs: ['Leuco', 'PCR', 'Procalcitonina', 'Lact', 'Lactato'], micro: true, atb: true, need: [[/cef|ceftri|pip|tazo|tazocin|merop|vanco|metro|cipro|levo|antibi|\batb\b|amoxi|ampi|genta|amica|teico|linez|polimix|ertap|cefep|clinda|oxaci|sulfa|bactrim|fluco|micafung|\bd0\b/i, 'antibiótico em uso e data de início'], [/cultura|\bhmc\b|\burc\b|swab|antibiograma|sens[ií]vel|resistente/i, 'culturas e antibiograma']] },
+  Cardiologia: { hist: true, img: /eco|ecg|eletrocard|cate|cintil|angiotc|tc de t[óo]rax|rx de t[óo]rax/i, labs: ['K', 'Mg', 'Hb', 'Troponina', 'BNP', 'NT-proBNP', 'CKMB', 'CK-MB', 'CPK'], need: [[/\bpa\b|\bpas\b|\bfc\b|ecg|eletrocard|tropon|eco/i, 'PA e FC, ECG, troponina ou ecocardiograma']] },
+  Hematologia: { hist: false, img: null, labs: ['Hb', 'Ht', 'Leuco', 'Plq', 'Plaq', 'INR', 'RNI', 'TTPA', 'TTPa', 'Fibrinog'], need: [[/\bhb\b|hemoglob|plaq|plq|inr|rni|ttpa|coagulo/i, 'hemograma e coagulograma'], [/anticoag|enoxa|clexane|heparina|varfarina|marevan|rivarox|apixab|xarelto|eliquis|aas|clopidog|antiagreg/i, 'anticoagulante ou antiagregante em uso']] },
+  Gastro: { hist: true, img: /eda|endosc|cpre|colangio|colonosc|usg|tc|rm/i, labs: ['TGO', 'TGP', 'FA', 'GGT', 'BT', 'BD', 'BI', 'Amil', 'Lip', 'Alb', 'INR', 'RNI', 'Hb'], need: [] },
+  Pneumologia: { hist: true, img: /t[óo]rax|pulm/i, labs: ['Gaso', 'GasoA', 'GasoV', 'pH', 'pCO2', 'pO2', 'BIC', 'Lact'], need: [[/sat|\bo2\b|gaso|cateter|\bvm\b|ventila|mnr|cnaf|rx|tc de t[óo]rax|eupne|dispne|taquipne/i, 'padrão ventilatório, O2 suplementar ou gasometria']] },
+  Neurologia: { hist: true, img: /cr[âa]nio|enc[ée]f|neuro|coluna/i, labs: ['Na', 'Glic'], need: [[/glasgow|\bgcs\b|d[ée]ficit|consci|lote|rnc|sonol|confus|tc de cr[âa]nio|rm de cr[âa]nio/i, 'nível de consciência, déficit focal (com horário de início) ou TC/RM de crânio']] },
+  Urologia: { hist: false, img: /rins?\b|renal|vias urin|ureter|bexig|pelve|uro/i, labs: ['Ur', 'Cr', 'Na', 'K'], need: [[/diurese|\bsvd\b|sonda|cateter|nefrost|duplo j|\bcr\b|creat/i, 'diurese, função renal e sondas/cateteres']] },
+  Nefrologia: { hist: false, img: /rins?\b|renal|vias urin/i, labs: ['Ur', 'Cr', 'Na', 'K', 'Mg', 'Fosf', 'BIC', 'GasoV'], need: [[/diurese|\bcr\b|creat/i, 'diurese e função renal (creatinina basal e atual)']] },
+  Vascular: { hist: true, img: /doppler|duplex|angio|art[ée]ri|venos/i, labs: ['Hb', 'Plq', 'INR', 'RNI', 'TTPA'], need: [[/puls|doppler|duplex|angio|perfus|enchimento|temperatura/i, 'pulsos, temperatura e enchimento capilar da extremidade, ou doppler/angioTC'], [/anticoag|enoxa|clexane|heparina|varfarina|rivarox|apixab|aas|clopidog/i, 'anticoagulação ou antiagregação em uso']] },
+  Ginecologia: { hist: true, img: /pelv|transvag|endovag|tero|anex|ovar/i, labs: ['Beta-HCG', 'beta-HCG', 'BHCG', 'bHCG', 'Hb'], need: [] },
+  Endocrinologia: { hist: false, img: null, labs: ['Glic', 'HbA1c', 'TSH', 'T4L', 'Na', 'K'], need: [[/glic|dextro|\bhgt\b|insulin|hba1c|nph|regular|glargina/i, 'glicemias e esquema de insulina/hipoglicemiantes']] },
+  'Clínica Médica': { hist: true, img: /tc|rx|usg|eco/i, labs: ['Hb', 'Leuco', 'Plq', 'Ur', 'Cr', 'Na', 'K', 'PCR'], need: [] },
+  _: { hist: true, img: /tc|rm|usg|rx|eco|doppler/i, labs: ['Hb', 'Leuco', 'Cr', 'PCR'], need: [] }
+};
+const LABELS = [
+  ['esp', /^(especialidade|esp\.?)$/],
+  ['proc', /^(procedimento|cirurgia|procedimento realizado|cirurgia realizada|po de|po)$/],
+  ['data', /^(data|data do procedimento|data da cirurgia|realizad[oa] em)$/],
+  ['diag', /^(diagnostico|diagnostico principal|hd|hipotese diagnostica|indicacao)$/],
+  ['hist', /^(historia|historia clinica|historia clinica resumida|hpma|hma|evolucao|resumo|quadro|contexto)$/],
+  ['comorb', /^(comorbidades|ap|antecedentes|antecedentes pessoais)$/],
+  ['meds', /^(medicacoes|medicacoes em uso|medicamentos|muc|uso|em uso|medicacoes de uso continuo)$/],
+  ['exames', /^(exames|achados|achados de exames|achados de exames relevantes|exames relevantes|exames complementares|imagem|laboratorio|labs)$/],
+  ['motivo', /^(motivo|motivo da interconsulta|motivo da ic|pergunta|objetivo)$/]
+];
+function labelOf(k) { const f = fold(k).replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim(); for (const [n, re] of LABELS) if (re.test(f)) return n; return null; }
+
+function parseFields(text) {
+  const f = {}; let cur = null, n = 0;
+  for (const raw of text.replace(/\r\n?/g, '\n').split('\n')) {
+    const m = raw.match(/^\s*[-•*]?\s*([\p{L} .\/]{2,40}?)\s*:\s*(.*)$/u);
+    const k = m && !/^#/.test(raw.trim()) ? labelOf(m[1]) : null;
+    if (k) { cur = k; f[k] = squash(m[2]); n++; continue; }
+    if (/^\s*[-#>•*]/.test(raw) && !/^(hist|exames)$/.test(cur || '')) { cur = null; continue; }
+    if (cur && raw.trim()) f[cur] = squash((f[cur] ? f[cur] + ' ' : '') + raw);
+    else if (!raw.trim()) cur = null;
+  }
+  return n >= 2 ? f : null;
+}
+
+function parseNote(text) {
+  const T = text.replace(/\r\n?/g, '\n');
+  if (!/^\s*#\s*(HD|HPMA|EVOLU|CONDUTA|EXAMES)/im.test(T) && !/^\s*-\s*(AP|MUC)\s*:/im.test(T)) return null;
+  const f = { labs: [], img: [], micro: [], atb: [], ap: [], evol: '' };
+  const L = T.split('\n');
+  let sec = '';
+  for (let i = 0; i < L.length; i++) {
+    const l = L[i], t = l.trim();
+    const h = t.match(/^#\s*([^:#]+?)\s*(?:\([^)]*\))?\s*:\s*(.*)$/);
+    if (h) {
+      const nm = fold(h[1]);
+      sec = /^hd/.test(nm) ? 'hd' : /^hpma|^hma/.test(nm) ? 'hpma' : /laborat/.test(nm) ? 'labs' : /imagem/.test(nm) ? 'img' : /microbio/.test(nm) ? 'micro' : /antimicrob/.test(nm) ? 'atb' : /anatomopat/.test(nm) ? 'ap' : /^evolu/.test(nm) ? 'evol' : /^reavali/.test(nm) ? 'evol' : /exame fisico/.test(nm) ? 'ef' : /^id$/.test(nm) ? 'id' : 'outro';
+      if (sec === 'hpma' && h[2]) f.hist = squash(h[2]);
+      if (sec === 'evol' && h[2]) f.evol = squash(h[2]);
+      if (sec === 'id' && h[2]) f.id = squash(h[2]);
+      continue;
+    }
+    if (!t) continue;
+    let m;
+    if ((m = t.match(/^-\s*AP\s*:\s*(.*)$/i))) { f.comorb = squash(m[1]); continue; }
+    if ((m = t.match(/^-\s*MUC\s*:\s*(.*)$/i))) { f.meds = squash(m[1]); continue; }
+    if (/^-\s*(ALERGIAS?|ACX|HV|AF|DUM|APP|APF)\s*:/i.test(t)) continue;
+    if (sec === 'hd') {
+      if ((m = t.match(/^-\s*PR[ÉE][- ]?OP\.?\s+(.+?)(?:\s+(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?))?\s*$/i)) && !f.proc) { f.preop = true; f.proc = squash(m[1].replace(/\s*\([^)]*\)\s*$/, '')); f.data = m[2] || ''; f.diag = ''; f._hdNext = true; continue; }
+      if ((m = t.match(/^-\s*PO\s+(?:(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\s+)?(.+)$/i)) && (!f.proc || f.preop && !f._po)) { if (!f.proc || f.preop) { if (f.preop) { f.preopProc = f.proc; f.preopData = f.data; } f.preop = false; f.proc = squash(m[2]); f.data = m[1] || ''; f.diag = ''; f._po = true; f._hdNext = true; } continue; }
+      if ((m = t.match(/^>+\s*(.+)$/)) && f._hdNext && !f.diag) { f.diag = squash(m[1]); continue; }
+      if ((m = t.match(/^-\s*(.+)$/))) { f._hdNext = false; if (!f.base) f.base = squash(m[1]); continue; }
+      continue;
+    }
+    if (sec === 'hpma' && f.hist) { f.hist += ' ' + squash(t); continue; }
+    if (sec === 'evol') { if (/^ao ef:?$/i.test(t)) continue; f.evol = squash((f.evol ? f.evol + ' ' : '') + t); continue; }
+    if (sec === 'labs' && /^-\s*\d/.test(t)) { f.labs.push(t.replace(/^-\s*/, '')); continue; }
+    if (sec === 'img' && /^-\s*/.test(t)) { f.img.push(t.replace(/^-\s*/, '')); continue; }
+    if (sec === 'img' && f.img.length) { f.img[f.img.length - 1] += ' ' + t; continue; }
+    if (sec === 'micro' && /^-\s*/.test(t)) { f.micro.push(t.replace(/^-\s*/, '')); continue; }
+    if (sec === 'atb' && /^-\s*/.test(t)) { f.atb.push(t.replace(/^-\s*/, '')); continue; }
+    if (sec === 'ap') { if (/^-\s*/.test(t)) f.ap.push(t.replace(/^-\s*/, '')); else if (f.ap.length) f.ap[f.ap.length - 1] += ' ' + t; continue; }
+  }
+  if (!f.diag && !f.proc && f.base) f.diag = f.base;
+  if (f.preop && !f.diag && f.base && f.base !== f.proc) f.diag = f.base;
+  return f;
+}
+
+function gen(proc) {
+  const w = fold(String(proc).trim().split(/[\s,+/]+/)[0] || '');
+  return /(a|ao|gem|ade|ise|ite|ase)$/.test(w) ? 'a' : 'o';
+}
+function prose(p) {
+  let s = squash(p);
+  s = s.replace(/\bT-L\b/g, 'término-lateral').replace(/\bL-L\b/g, 'látero-lateral').replace(/\bT-T\b/g, 'término-terminal').replace(/\bL-T\b/g, 'látero-terminal');
+  s = s.replace(/\bc\/\s*/gi, 'com ');
+  s = s.replace(/(\p{L}+)\s+VLP\b/gu, (m, a) => /(ectomia|rrafia|plastia|stomia|tomia|pexia|lise)$/i.test(a) ? a + ' videolaparoscópica' : m);
+  s = s.replace(/\bVLP\b/g, 'videolaparoscopia').replace(/\bLE\b/g, 'laparotomia exploradora').replace(/\bDC\b/g, 'drenagem de cavidade').replace(/\bLAP\b/g, 'laparotomia');
+  const parts = s.split(/\s*\+\s*/).map(x => x.trim()).filter(Boolean);
+  let out = parts[0] || '';
+  if (parts.length === 2) out += ' com ' + lcw(parts[1]);
+  else if (parts.length > 2) out += ' com ' + parts.slice(1, -1).map(lcw).join(', ') + ' e ' + lcw(parts[parts.length - 1]);
+  return lcw(out);
+}
+const listify = s => joinE(String(s).split(/\s*(?:\/|;|,|\be\b)\s*/).map(x => x.trim()).filter(Boolean));
+const medsOf = s => joinE(String(s).split(/\s+\/\s+|\s*;\s*|,\s+/).map(x => lcw(x.trim())).filter(Boolean));
+function sexo(t) {
+  if (/\b(sexo feminino|feminina?\b|\bfem\b|gestante|pu[ée]rpera|\bsra\.?\b|paciente do sexo f|\bF\s*,\s*\d{1,3}\s*a|\d{1,3}\s*a\s*,?\s*F\b|\bela\b)/i.test(t)) return 'F';
+  if (/\b(sexo masculino|masculino\b|\bmasc\b|\bsr\.?\b|\bM\s*,\s*\d{1,3}\s*a|\d{1,3}\s*a\s*,?\s*M\b)/i.test(t)) return 'M';
+  return '';
+}
+const URG = /(instabilidade hemodin[âa]mica|inst[áa]vel hemodinamicamente|noradrenalina|\bnora\b|\bdva\b|vasopressor|choque|pulsos? (?:distais )?(?:ausentes?|n[ãa]o palp[áa]veis?)|aus[êe]ncia de pulsos?|d[ée]ficit (?:focal|motor|neurol[óo]gico)|hemiparesia|afasia|sangramento ativo|hemorragia ativa|pneumot[óo]rax hipertensivo|rebaixamento do n[íi]vel de consci[êe]ncia|glasgow\s*(?:[3-8])\b|parada cardiorrespirat[óo]ria|isquemia aguda|sat\w*\s*(?:de\s*)?<?\s*[6-8]\d\s*%)/i;
+function sentences(t) { return squash(t).split(/(?<=[.!?])\s+(?=\p{Lu}|\d)/u).filter(Boolean); }
+function labProse(line, keys) {
+  const m = line.match(/^(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\s*(?:\(([^)]*)\))?\s*:\s*(.*)$/);
+  if (!m) return '';
+  const body = m[3].replace(/\[[^\]]*\]/g, ' ').replace(/\*\*/g, '');
+  const toks = body.split(/\s*\|\s*/).map(x => x.trim()).filter(Boolean);
+  const want = new Set(keys.map(k => fold(k)));
+  const pick = [];
+  for (const tk of toks) {
+    const mm = tk.match(/^(Gaso[AV]?\s+)?([\p{L}][\p{L}\d\- ]*?)\s+([<>≤≥]?\s*[\d.,]+.*)$/u);
+    if (!mm) continue;
+    const nm = mm[2].trim();
+    if (want.has(fold(nm)) || (mm[1] && (want.has('gaso') || want.has(fold(mm[1].trim()))))) pick.push(`${mm[1] ? mm[1].trim() + ' ' : ''}${nm} ${mm[3].trim()}`);
+  }
+  return pick.length ? `${/^U1/.test(body) ? 'Urina 1' : 'Laboratório'} de ${m[1]} com ${joinE(pick)}` : '';
+}
+function imgProse(e) {
+  const m = e.match(/^(.+?)\s+(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\s*(?:\([^)]*\))?\s*(?:[–-]\s*[^:]*)?:\s*(.*)$/);
+  if (!m) return { txt: dot(e), cut: false };
+  const head = m[1].toLowerCase().replace(/\b(tc|rm|usg|rx|eda|cpre|ecg|pet|eco)\b/g, x => x.toUpperCase()).replace(/\bpet-tc\b/i, 'PET-TC');
+  let body = m[3];
+  const imp = body.match(/(?:impress[ãa]o|conclus[ãa]o|opini[ãa]o)\s*:?\s*(.+)$/i);
+  if (imp) body = imp[1];
+  const ss = sentences(body);
+  let txt = ss.slice(0, 2).join(' ');
+  const cut = ss.length > 2 || txt.length > 240;
+  if (txt.length > 240) txt = txt.slice(0, 237).replace(/\s+\S*$/, '') + '…';
+  return { txt: `${cap1(head)} de ${m[2]}: ${lcw(txt).replace(/\.?$/, '.')}`, cut };
+}
+
+function process(text, opts) {
+  opts = opts || {};
+  const avisos = [];
+  const raw = String(text || '');
+  if (!raw.trim()) return { text: '', avisos: [], origem: '' };
+  let f = parseNote(raw), origem = 'nota';
+  if (!f) { f = parseFields(raw); origem = 'campos'; }
+  if (!f) return { text: '', avisos: ['Texto livre: a versão local monta a IC a partir de campos (Procedimento:, Data:, Diagnóstico:, História:, Comorbidades:, Medicações:, Exames:) ou de uma nota já padronizada. Use "Modelo de campos" ou a IA, que lê qualquer texto.'], origem: '' };
+  let esp = squash(opts.esp || f.esp || '');
+  esp = esp.replace(/^(da|do|de)\s+/i, '');
+  if (!esp) return { text: '', avisos: ['Escolha a especialidade: sem ela não há foco nem fechamento.'], origem };
+  const key = Object.keys(FOCO).find(k => fold(k) === fold(esp)) || (/^gastro/i.test(esp) ? 'Gastro' : /^onco/i.test(esp) ? 'Oncologia' : /^infecto/i.test(esp) ? 'Infectologia' : /^cardio/i.test(esp) ? 'Cardiologia' : /^hemato/i.test(esp) ? 'Hematologia' : /^pneumo/i.test(esp) ? 'Pneumologia' : /^neuro(?!cir)/i.test(esp) ? 'Neurologia' : /^uro/i.test(esp) ? 'Urologia' : /^nefro/i.test(esp) ? 'Nefrologia' : /^(vascular|cirurgia vascular)/i.test(esp) ? 'Vascular' : /^gine/i.test(esp) ? 'Ginecologia' : /^endocrino/i.test(esp) ? 'Endocrinologia' : /^cl[íi]nica m[ée]dica|^\bcm\b/i.test(esp) ? 'Clínica Médica' : '_');
+  const foco = FOCO[key];
+  const espOut = cap1(esp);
+  const art = key !== '_' ? 'da' : (/^(servi[çc]o|grupo|n[úu]cleo|time|departamento|setor)\b/i.test(esp) ? 'do' : 'da');
+  const sx = sexo(raw + ' ' + (f.id || ''));
+  let usedGender = false;
+  const parts = [];
+  // abertura
+  let proc = f.proc ? squash(f.proc) : '';
+  const isPreop = !!f.preop || /^pr[ée][- ]?op/i.test(proc);
+  proc = proc.replace(/^pr[ée][- ]?op(?:erat[óo]rio)?\s*(?:de\s+)?/i, '').replace(/^p[óo]s[- ]?op(?:erat[óo]rio)?\s*(?:de\s+)?/i, '');
+  const data = squash(f.data || '').replace(/\s*\(.*\)$/, '');
+  const diag = squash(f.diag || '').replace(/\.$/, '');
+  if (proc) {
+    const gg = gen(proc);
+    parts.push(isPreop
+      ? `Paciente em pré-operatório de ${prose(proc)}${data ? `, programad${gg} para ${data}` : ''}${diag ? ` por ${lcw(diag)}` : ''}.`
+      : `Paciente em pós-operatório de ${prose(proc)}${data ? `, realizad${gg} em ${data}` : ''}${diag ? ` por ${lcw(diag)}` : ''}.`);
+    if (!data) avisos.push(`Data do ${isPreop ? 'procedimento programado' : 'procedimento'} não informada: ficou fora da abertura.`);
+    if (!diag) avisos.push('Diagnóstico/indicação do procedimento não informado: ficou fora da abertura.');
+  } else if (diag) {
+    parts.push(`Paciente internad${sx === 'F' ? 'a' : 'o'} por ${lcw(diag)}.`); usedGender = true;
+    avisos.push('Sem procedimento informado: abri com "Paciente internado por…". Se for pós-operatório, informe o procedimento e a data.');
+  } else avisos.push('Faltam procedimento e diagnóstico: a abertura ficou de fora. Informe pelo menos um dos dois.');
+  // sinais de urgência
+  const pool = [f.hist, f.evol, f.exames].filter(Boolean).join(' ');
+  const urg = sentences(pool).filter(s => URG.test(s));
+  for (const u of urg.slice(0, 2)) parts.push(dot(u));
+  // história
+  if (f.hist && foco.hist) {
+    const ss = sentences(f.hist).filter(s => !urg.includes(s));
+    let h = ss.slice(0, 2).join(' ');
+    if (h.length > 260) h = h.slice(0, 257).replace(/\s+\S*$/, '') + '…';
+    if (h) parts.push(dot(cap1(h)));
+    if (ss.length > 2 || h.endsWith('…')) avisos.push('História resumida às duas primeiras frases no modo local: confira o que importa para a especialidade (ou use a IA).');
+  } else if (f.hist && !foco.hist) avisos.push(`História clínica ficou de fora (para a ${espOut} pesa pouco). Se precisar, use a IA.`);
+  // comorbidades e medicações
+  const comorb = f.comorb && !/^nega/i.test(f.comorb) ? listify(f.comorb) : '';
+  const meds = f.meds && !/^(nega|nenhum|sem)/i.test(f.meds) ? medsOf(f.meds) : '';
+  if (comorb && meds) { parts.push(`Portador${sx === 'F' ? 'a' : ''} de ${comorb} em uso de ${meds}.`); usedGender = true; }
+  else if (comorb) { parts.push(`Portador${sx === 'F' ? 'a' : ''} de ${comorb}.`); usedGender = true; }
+  else if (meds) parts.push(`Em uso de ${meds}.`);
+  // exames
+  if (f.exames) parts.push(dot(cap1(f.exames)));
+  if (origem === 'nota') {
+    if (foco.ap && f.ap.length) parts.push(dot('Anatomopatológico: ' + lcw(f.ap[f.ap.length - 1].replace(/\s+/g, ' '))));
+    if (foco.micro && f.micro.length) for (const m of f.micro.slice(-2)) parts.push(dot(m.replace(/\[S:\s*([^|\]]*?)\s*(?:\|\|\s*R:\s*([^\]]*?))?\s*\]/, (x, s, r) => `, sensível a ${s.trim()}${r ? `; resistente a ${r.trim()}` : ''}`).replace(/^(\S+)\s+\(([^)]*)\):\s*/, '$1 de $2: ')));
+    if (foco.atb && f.atb.length) {
+      const at = f.atb.filter(a => /atual|em uso|vigente/i.test(a) || !/suspens/i.test(a)).map(a => lcw(a.replace(/\s*[–-]\s*atual\s*$/i, '').replace(/\bD0\s+(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)/, 'desde $1')));
+      if (at.length) parts.push(`Em uso de ${joinE(at)}.`);
+    }
+    if (foco.labs.length && f.labs.length) {
+      const last = f.labs.filter(l => /^\d/.test(l));
+      const lp = [];
+      const lastDate = last.length ? (last[last.length - 1].match(/^(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)/) || [])[1] : '';
+      for (const l of last.filter(x => x.startsWith(lastDate))) { const p = labProse(l, foco.labs); if (p) lp.push(p); }
+      if (lp.length) parts.push(dot(lp.join('; ')));
+    }
+    if (foco.img && f.img.length) {
+      const rel = f.img.filter(e => foco.img.test(e.split(':')[0]));
+      if (rel.length) { const r = imgProse(rel[rel.length - 1]); parts.push(r.txt); if (r.cut) avisos.push('Laudo de imagem resumido às primeiras frases (ou à impressão): confira.'); }
+    }
+  }
+  // fechamento
+  let mot = squash(opts.motivo || f.motivo || '').replace(/^(motivo\s*:\s*)/i, '').replace(/^para\s+/i, '').replace(/[.;]\s*$/, '');
+  if (!mot) avisos.push('Motivo não informado: fechei com o padrão "definição de conduta conforme achados e evolução".');
+  parts.push(`Solicito avaliação ${art} ${espOut} para ${mot ? lcw(mot) : 'definição de conduta conforme achados e evolução'}.`);
+  // dados determinantes ausentes
+  for (const [re, what] of foco.need || []) if (!re.test(raw)) avisos.push(`Para a ${espOut}, confirme antes de enviar: ${what} (não veio no texto).`);
+  if (usedGender && !sx) avisos.push('Sexo não identificado: concordância no masculino ("internado", "portador"). Ajuste se for paciente do sexo feminino.');
+  if (urg.length) avisos.push('Há sinal de urgência no texto: deixei logo após a abertura. Confira.');
+  const out = parts.join(' ');
+  const lines = Math.ceil(out.length / 110);
+  if (lines > 7) avisos.push(`Ficou com ~${lines} linhas do Tasy (o padrão é até 7): enxugue ou use a IA, que corta pelo foco da especialidade.`);
+  return { text: out, avisos, origem };
+}
+const ICX = { process, _t: { parseFields, parseNote, prose, gen } };
+if (typeof module === 'object' && module.exports) module.exports = ICX;
+root.ICX = ICX;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const src = $('src'), out = $('out'), cnt = $('cnt'), st = $('st'), cp = $('cp'), lim = $('limpar'), modelo = $('modelo');
+const esp = $('esp'), espOutra = $('espOutra'), motivo = $('motivo'), pl = $('pl'), seg = $('seg'), iaBtn = $('ia'), nivel = $('nivel'), iast = $('iast');
+const iarow = $('iarow'), prev = $('prev'), hint = $('hint'), foot = $('foot'), ptitle = $('ptitle'), sampleP = $('sample');
+const AI_URL = 'https://claude.ai/artifact/XXVfhnQFoUN25V6hYyN8FU', GH_URL = '', HUB_URL = '../ferramentas/';
+if (HUB_URL && !/__HUB/.test(HUB_URL) && !document.documentElement.classList.contains('embed')) $('hubLink').hidden = false;
+const iaLink = $('iaLink'), ghRow = $('ghRow'), ghLink = $('ghLink');
+let SKILL = null;
+try { SKILL = JSON.parse($('skill').textContent); } catch (e) { SKILL = null; }
+const hoje = new Date();
+const SAMPLE = src.value;
+const MODELO = 'Procedimento: \nData: \nDiagnóstico: \nHistória clínica: \nComorbidades: \nMedicações: \nExames: ';
+let local = { text: '', avisos: [] }, ia = null, view = 'local', sample = null, ctrl = null, timer = 0, streaming = '', lastKey = '';
+try { const e = localStorage.getItem('icx-esp'); if (e && esp.querySelector(`option[value="${CSS.escape(e)}"]`)) esp.value = e; else if (e && [...esp.options].some(o => o.text === e)) esp.value = e; const n = localStorage.getItem('icx-nivel'); if (n && nivel.querySelector(`option[value="${n}"]`)) nivel.value = n; } catch (e) {}
+
+const espVal = () => esp.value === '__outra' ? espOutra.value.trim() : esp.value;
+const cur = () => (view === 'ia' && ia) ? ia : local;
+const say = t => { st.textContent = t; };
+function render() {
+  const c = streaming && view === 'ia' ? { text: streaming, avisos: [] } : cur();
+  out.classList.toggle('streaming', !!streaming && view === 'ia');
+  const has = !!(c.text && c.text.trim());
+  out.textContent = '';
+  const p = document.createElement('p');
+  if (has) p.textContent = c.text; else { p.className = 'empty'; p.textContent = streaming && view === 'ia' ? 'Redigindo…' : 'O texto da interconsulta aparece aqui.'; }
+  out.appendChild(p);
+  cnt.textContent = has ? `~${Math.max(1, Math.ceil(c.text.length / 110))} linhas · ${c.text.length} caracteres` : '';
+  ptitle.textContent = view === 'ia' && (ia || streaming) ? 'Interconsulta (IA)' : 'Interconsulta';
+  pl.textContent = '';
+  const avs = streaming && view === 'ia' ? [] : (c.avisos || []);
+  if (avs.length) for (const a of avs) { const li = document.createElement('li'); li.textContent = a; pl.appendChild(li); }
+  else { const li = document.createElement('li'); li.className = 'none'; li.textContent = streaming ? 'Aguardando a resposta…' : (has ? 'Nenhuma pendência.' : '—'); pl.appendChild(li); }
+  cp.disabled = !has || (!!streaming && view === 'ia');
+  for (const b of seg.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === view));
+}
+function runLocal() {
+  try { local = ICX.process(src.value, { esp: espVal(), motivo: motivo.value, hoje }); }
+  catch (e) { local = { text: '', avisos: ['Erro no modo local: ' + (e && e.message || e)] }; }
+  if (!local.text && sample && src.value.trim() && !/Escolha a especialidade/.test(local.avisos.join(' '))) local.avisos = local.avisos.concat('Toque em "Redigir com IA" para redigir a partir deste texto.');
+  render();
+}
+function dropIA() { if (ctrl) ctrl.abort(); ia = null; streaming = ''; view = 'local'; seg.hidden = true; }
+const changed = () => { clearTimeout(timer); timer = setTimeout(() => { if (ia || ctrl) dropIA(); runLocal(); say(''); }, 150); };
+src.addEventListener('input', () => { sampleP.hidden = true; changed(); });
+motivo.addEventListener('input', changed);
+espOutra.addEventListener('input', changed);
+esp.addEventListener('change', () => { espOutra.hidden = esp.value !== '__outra'; if (!espOutra.hidden) espOutra.focus(); try { localStorage.setItem('icx-esp', esp.value === '__outra' ? '' : esp.value); } catch (e) {} if (ia) dropIA(); runLocal(); });
+nivel.addEventListener('change', () => { try { localStorage.setItem('icx-nivel', nivel.value); } catch (e) {} });
+lim.addEventListener('click', () => { src.value = ''; motivo.value = ''; dropIA(); runLocal(); say(''); iast.textContent = ''; sampleP.hidden = true; src.focus(); });
+modelo.addEventListener('click', () => {
+  if (src.value.trim() && src.value !== SAMPLE) { src.value = src.value.replace(/\s+$/, '') + '\n\n' + MODELO; }
+  else src.value = MODELO;
+  sampleP.hidden = true; changed(); src.focus(); src.setSelectionRange(14, 14);
+});
+seg.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; view = b.dataset.v; render(); });
+
+/* copiar */
+const flash = () => { prev.classList.remove('ok'); void prev.offsetWidth; prev.classList.add('ok'); };
+async function copyText() {
+  const t = cur().text; if (!t || (streaming && view === 'ia')) return;
+  let ok = false;
+  try { await navigator.clipboard.writeText(t); ok = true; }
+  catch (e) { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;left:-9999px'; document.body.appendChild(a); a.select(); try { ok = document.execCommand('copy'); } catch (e2) { ok = false; } a.remove(); }
+  say(ok ? 'Copiado. É só colar no Tasy (Ctrl+V).' : 'Não consegui copiar. Selecione o texto e use Ctrl+C.');
+  if (ok) flash();
+}
+cp.addEventListener('click', copyText);
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); copyText(); } });
+
+/* IA: a skill inteira, quando a página roda no Claude */
+const p2 = n => String(n).padStart(2, '0');
+const strip = t => String(t || '').replace(/^---[\s\S]*?\n---\s*\n/, '');
+function buildPrompt(text) {
+  const e = espVal(), m = motivo.value.trim();
+  return [
+    'Redija a interconsulta aplicando a skill interconsultas-hsp (abaixo) aos dados do fim desta mensagem.',
+    '',
+    'REGRAS DESTA PÁGINA (prevalecem sobre a seção "Entrega" e sobre a regra de [a confirmar] da skill):',
+    '- A página mostra o texto e tem o botão de copiar. Responda somente neste formato, sem nada antes ou depois:',
+    '<<<IC>>>',
+    '(o parágrafo único, pronto para colar no Tasy)',
+    '<<<AVISOS>>>',
+    '(pendências para confirmar antes do envio, uma por linha começando com "- "; vazio se não houver)',
+    '<<<FIM>>>',
+    '- Nada de [a confirmar] nem outro marcador dentro do parágrafo: dado essencial ausente fica fora (reescreva a frase sem ele) e vai para os AVISOS, assim como o dado determinante para o especialista que não veio.',
+    '- Sem markdown, sem negrito, sem aspas em volta do texto.',
+    e ? `- Especialidade escolhida na página: ${e}.` : '- Especialidade: não escolhida na página; use a que estiver nos dados. Se não houver nenhuma, responda só com <<<IC>>><<<AVISOS>>>- Escolha a especialidade.<<<FIM>>>.',
+    m ? `- O que o usuário quer do especialista (use no fechamento): ${m}.` : '- Motivo: use o que estiver nos dados; se não houver, o fechamento padrão da skill.',
+    `- Data de hoje: ${p2(hoje.getDate())}/${p2(hoje.getMonth() + 1)}/${hoje.getFullYear()}.`,
+    '',
+    '=== SKILL interconsultas-hsp ===', strip(SKILL && SKILL.ic), '=== FIM DA SKILL ===',
+    '',
+    '=== DADOS DO PACIENTE ===', text || '(vazio)', '=== FIM DOS DADOS ==='
+  ].join('\n');
+}
+function parseIA(t) {
+  const a = t.indexOf('<<<IC>>>'), b = t.indexOf('<<<AVISOS>>>'), c = t.indexOf('<<<FIM>>>');
+  let text = a >= 0 ? t.slice(a + 8, b >= 0 ? b : (c >= 0 ? c : undefined)) : (b >= 0 ? t.slice(0, b) : t);
+  const avs = b >= 0 ? t.slice(b + 12, c >= 0 ? c : undefined) : '';
+  text = text.replace(/\r/g, '').replace(/^\s*```[a-z]*\n?/i, '').replace(/\n?```\s*$/, '').replace(/\*\*/g, '').replace(/\s*\n\s*/g, ' ').trim();
+  const avisos = avs.split('\n').map(x => x.replace(/^\s*[-•*]\s*/, '').trim()).filter(Boolean);
+  const PH = /\s*\[\s*a confirmar\s*\]|\s*\[\s*\?+\s*\]|\s*\?{3,}/gi;
+  if (PH.test(text)) { text = text.replace(PH, '').replace(/\s+([,.;])/g, '$1'); avisos.push('A IA deixou marcador de pendência no texto; removi — confira a frase.'); }
+  return { text, avisos };
+}
+function iaIdle() { iaBtn.textContent = 'Redigir com IA'; iaBtn.classList.add('pri'); iaBtn.classList.remove('sec'); ctrl = null; }
+async function runIA() {
+  if (ctrl) { ctrl.abort(); return; }
+  const text = src.value.trim();
+  if (!text) { iast.textContent = 'Cole os dados do paciente primeiro.'; return; }
+  if (!espVal() && !/especialidade\s*:/i.test(text)) { iast.textContent = 'Escolha a especialidade primeiro.'; esp.focus(); return; }
+  const key = [nivel.value, espVal(), motivo.value, text].join('|');
+  const fresh = key === lastKey; lastKey = key;
+  ctrl = new AbortController();
+  const my = ctrl;
+  iaBtn.textContent = 'Cancelar'; iaBtn.classList.remove('pri'); iaBtn.classList.add('sec');
+  iast.textContent = 'Redigindo a interconsulta…';
+  streaming = ' '; view = 'ia'; seg.hidden = false; render();
+  const t0 = Date.now();
+  try {
+    const opts = { modelTier: nivel.value, signal: my.signal, onText: ({ text: whole }) => { if (my !== ctrl) return; const p = parseIA(whole || ''); streaming = p.text || ' '; iast.textContent = /Thinking/i.test(whole || '') && !p.text.trim() ? 'Pensando…' : 'Escrevendo…'; render(); } };
+    if (fresh) opts.cache = false;
+    const res = await sample(buildPrompt(text), opts);
+    if (my !== ctrl) return;
+    const p = parseIA(res && res.text || '');
+    if (!p.text) throw { code: 'empty', message: p.avisos[0] || 'resposta vazia' };
+    if (res.truncated) p.avisos.push('A resposta da IA veio cortada: confira o fim.');
+    ia = p; streaming = ''; view = 'ia';
+    iast.textContent = `Pronto em ${Math.round((Date.now() - t0) / 1000)} s. Confira antes de colar.`;
+  } catch (e) {
+    streaming = '';
+    if (my.signal.aborted) { iast.textContent = 'Cancelado.'; if (!ia) { view = 'local'; seg.hidden = true; } }
+    else if (e && e.code === 'not_granted') { iast.textContent = 'Sem permissão para usar o Claude nesta página.'; iarow.hidden = true; sample = null; view = 'local'; seg.hidden = true; }
+    else if (e && e.code === 'rate_limited') { iast.textContent = 'Limite de uso atingido. Tente de novo em instantes; o texto local continua aqui.'; if (!ia) { view = 'local'; seg.hidden = true; } }
+    else { iast.textContent = 'Não consegui redigir com IA' + (e && e.message ? ` (${e.message})` : '') + '. O texto local continua aqui.'; if (!ia) { view = 'local'; seg.hidden = true; } }
+  } finally { if (my === ctrl || my.signal.aborted) iaIdle(); render(); }
+}
+iaBtn.addEventListener('click', runIA);
+if (SKILL && window.claude && typeof window.claude.use === 'function') {
+  window.claude.use('sample').then(s => {
+    if (!s) return;
+    sample = s; iarow.hidden = false;
+    hint.textContent = 'Local (na hora): monta a IC a partir de campos ou da nota padronizada, sem enviar nada. IA (botão): aplica a skill inteira e lê qualquer texto — evolução colada, abreviações de plantão — cortando pelo foco da especialidade.';
+    foot.textContent = 'Modo local: os dados não saem deste navegador e não são salvos. Modo IA: o texto vai para o Claude da sua conta, como numa conversa. Atalho: Ctrl+Enter copia o texto.';
+    runLocal();
+  }).catch(() => {});
+}
+if (SKILL && /^https:\/\//.test(GH_URL)) { ghLink.href = GH_URL; ghLink.textContent = GH_URL.replace(/^https:\/\//, '').replace(/\/$/, ''); ghRow.hidden = false; }
+if (!SKILL && /^https:\/\//.test(AI_URL)) {
+  iaLink.href = AI_URL; iaLink.hidden = false;
+  hint.textContent = 'Versão local: monta a IC na hora a partir de campos ou da nota padronizada, sem enviar nada. Para texto livre ou para enxugar pelo foco da especialidade, o botão abre a versão com IA no Claude com os dados já copiados.';
+  iaLink.addEventListener('click', () => {
+    const e = espVal(), m = motivo.value.trim();
+    const t = (e && !/especialidade\s*:/i.test(src.value) ? 'Especialidade: ' + e + '\n' : '') + src.value.trim() + (m && !/motivo\s*:/i.test(src.value) ? '\nMotivo: ' + m : '');
+    if (!src.value.trim() || src.value === SAMPLE) { iast.textContent = 'Abrindo a versão com IA no Claude.'; return; }
+    const done = ok => { iast.textContent = ok ? 'Dados copiados. No Claude, cole na caixa (Ctrl+V) e toque em Redigir com IA.' : 'Abrindo a versão com IA: copie os dados daqui e cole lá.'; };
+    try { navigator.clipboard.writeText(t).then(() => done(true), () => done(false)); } catch (e2) { done(false); }
+  });
+}
+
+if (!SKILL && window.parent !== window) document.addEventListener('keydown', e => { if (e.altKey && !e.ctrlKey && !e.metaKey && /^[1-9]$/.test(e.key)) { e.preventDefault(); try { window.parent.postMessage({ hubTab: +e.key }, location.origin); } catch (x) {} } });
+runLocal();
+}
+</script>
+</body>
+</html>
