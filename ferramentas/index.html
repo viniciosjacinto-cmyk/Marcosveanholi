@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ferramentas CG — prontuário, exames e interconsulta</title>
+<meta name="description" content="Ferramentas da Cirurgia Geral (UNIFESP/HSP) numa página só: padronizar prontuário, registrar exames, culturas e AP, redigir interconsulta.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+/* VOICE  work tool, calm and clinical; nothing decorative
+   IDEA   one bench with three instruments: the tabs switch tools instantly and each keeps what was pasted in it
+   PICTURE the thin top bar with the three tabs, the active tool filling the rest of the screen
+   COLOUR white ground, black ink, mint for the active tab; night: black with mint ink
+   TYPE   Space Grotesk 700 for the name, Inter for the tabs
+   LAYOUT one bar on top (name, tabs, link to the AI version), the tool below at full height */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#000000);--ink:light-dark(#0a0a0a,#f1f4f2);--field:light-dark(#b8f5d0,#0b1a12);--rule:light-dark(#0a0a0a,#2c3d33);--muted:light-dark(#36443b,#a3b4aa);--btn:light-dark(#0a0a0a,#b8f5d0)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;height:100svh;overflow:hidden}
+.bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;padding:8px max(2vw,12px) 0;border-bottom:1px solid var(--rule)}
+.bar h1{margin:0 6px 6px 0;font:700 22px/1 "Space Grotesk",Inter,system-ui,sans-serif;letter-spacing:-.01em;white-space:nowrap}
+.tabs{display:flex;gap:2px;flex:1 1 auto;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{font:600 15px/1 Inter,system-ui,sans-serif;min-height:44px;padding:0 14px;border:0;border-bottom:3px solid transparent;border-radius:8px 8px 0 0;background:transparent;color:var(--ink);cursor:pointer;white-space:nowrap}
+.tabs button[aria-selected=true]{border-bottom-color:var(--btn);background:var(--field)}
+.tabs button:focus-visible,.ai:focus-visible{outline:3px solid var(--btn);outline-offset:-3px}
+.tabs kbd{font:500 11px/1 Inter,system-ui,sans-serif;color:var(--muted);margin-left:6px}
+.short{display:none}
+.ai{font-size:14px;font-weight:600;color:var(--ink);text-underline-offset:3px;min-height:44px;display:inline-flex;align-items:center;margin-bottom:3px;white-space:nowrap}
+main{flex:1;min-height:0;position:relative}
+.panel{position:absolute;inset:0}
+.panel[hidden]{display:none}
+iframe{display:block;width:100%;height:100%;border:0;background:var(--bg)}
+@media(max-width:760px){.long,.tabs kbd{display:none}.short{display:inline}.bar h1{font-size:19px}.ai{display:none}.tabs button{padding:0 12px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="bar">
+<h1>Ferramentas CG</h1>
+<div class="tabs" role="tablist" aria-label="Ferramentas">
+<button type="button" role="tab" id="t-prontuario" aria-controls="p-prontuario" aria-selected="true">Prontuário<kbd>Alt+1</kbd></button>
+<button type="button" role="tab" id="t-exames" aria-controls="p-exames" aria-selected="false" tabindex="-1"><span class="long">Exames, culturas e AP</span><span class="short">Exames</span><kbd>Alt+2</kbd></button>
+<button type="button" role="tab" id="t-interconsulta" aria-controls="p-interconsulta" aria-selected="false" tabindex="-1">Interconsulta<kbd>Alt+3</kbd></button>
+</div>
+<a class="ai" id="ai" href="#" target="_blank" rel="noopener">Versão com IA no Claude</a>
+</header>
+<main>
+<section class="panel" id="p-prontuario" role="tabpanel" aria-labelledby="t-prontuario"></section>
+<section class="panel" id="p-exames" role="tabpanel" aria-labelledby="t-exames" hidden></section>
+<section class="panel" id="p-interconsulta" role="tabpanel" aria-labelledby="t-interconsulta" hidden></section>
+</main>
+<script>
+{
+const TOOLS = [
+  { id: 'prontuario', src: '../padroniza-prontuario/?embed=1', title: 'Padroniza prontuário', ai: 'https://claude.ai/artifact/X2Xkopkz4TfqWzqgFSkaVw' },
+  { id: 'exames', src: '../exames/?embed=1', title: 'Exames, culturas e AP', ai: 'https://claude.ai/artifact/82zeLxzHifxS4KpTxLUyQZ' },
+  { id: 'interconsulta', src: '../interconsulta/?embed=1', title: 'Interconsulta', ai: 'https://claude.ai/artifact/XXVfhnQFoUN25V6hYyN8FU' }
+];
+const ai = document.getElementById('ai');
+const tabs = TOOLS.map(t => document.getElementById('t-' + t.id));
+let active = -1, pendingFiles = null;
+function frameOf(i) {
+  const t = TOOLS[i], p = document.getElementById('p-' + t.id);
+  let f = p.querySelector('iframe');
+  if (!f) {
+    f = document.createElement('iframe');
+    f.src = t.src; f.title = t.title;
+    f.setAttribute('allow', 'clipboard-read; clipboard-write');
+    p.appendChild(f);
+  }
+  return f;
+}
+function show(i, focusTab) {
+  if (i < 0 || i >= TOOLS.length) return;
+  active = i;
+  TOOLS.forEach((t, k) => {
+    const on = k === i;
+    tabs[k].setAttribute('aria-selected', String(on));
+    tabs[k].tabIndex = on ? 0 : -1;
+    document.getElementById('p-' + t.id).hidden = !on;
+  });
+  const f = frameOf(i);
+  ai.href = TOOLS[i].ai;
+  ai.textContent = 'Versão com IA no Claude';
+  document.title = TOOLS[i].title + ' — Ferramentas CG';
+  try { history.replaceState(null, '', '#' + TOOLS[i].id); } catch (e) {}
+  try { localStorage.setItem('cg-hub-tab', TOOLS[i].id); } catch (e) {}
+  if (focusTab) tabs[i].focus();
+  else setTimeout(() => { try { f.contentWindow && f.contentWindow.focus(); } catch (e) {} }, 0);
+}
+tabs.forEach((b, i) => {
+  b.addEventListener('click', () => show(i));
+  b.addEventListener('keydown', e => {
+    let j = -1;
+    if (e.key === 'ArrowRight') j = (i + 1) % TOOLS.length;
+    else if (e.key === 'ArrowLeft') j = (i + TOOLS.length - 1) % TOOLS.length;
+    else if (e.key === 'Home') j = 0; else if (e.key === 'End') j = TOOLS.length - 1;
+    if (j >= 0) { e.preventDefault(); show(j, true); }
+  });
+});
+document.addEventListener('keydown', e => { if (e.altKey && !e.ctrlKey && !e.metaKey && /^[1-9]$/.test(e.key)) { e.preventDefault(); show(+e.key - 1); } });
+window.addEventListener('message', e => {
+  if (e.origin !== location.origin || !e.data) return;
+  if (e.data.hubTab) show(e.data.hubTab - 1);
+  if (e.data.hubReady === 'exames' && pendingFiles) { e.source.postMessage({ hubFiles: pendingFiles }, location.origin); pendingFiles = null; }
+});
+/* PDF ou imagem solto na barra: vai para a aba de exames */
+document.addEventListener('dragover', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+document.addEventListener('drop', e => {
+  if (!e.dataTransfer || !e.dataTransfer.files.length) return;
+  e.preventDefault();
+  const files = [...e.dataTransfer.files];
+  const k = TOOLS.findIndex(t => t.id === 'exames');
+  const had = !!document.querySelector('#p-exames iframe');
+  show(k);
+  const f = frameOf(k);
+  if (had && f.contentWindow) f.contentWindow.postMessage({ hubFiles: files }, location.origin);
+  else pendingFiles = files;
+});
+const fromHash = TOOLS.findIndex(t => '#' + t.id === location.hash);
+let saved = -1; try { saved = TOOLS.findIndex(t => t.id === localStorage.getItem('cg-hub-tab')); } catch (e) {}
+show(fromHash >= 0 ? fromHash : saved >= 0 ? saved : 0);
+window.addEventListener('hashchange', () => { const j = TOOLS.findIndex(t => '#' + t.id === location.hash); if (j >= 0 && j !== active) show(j); });
+}
+</script>
+</body>
+</html>

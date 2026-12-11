@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exames, culturas e AP</title>
+<meta name="claude:search" content="Ferramenta para registrar exames no Tasy: cola-se o laudo do laboratório ou arrasta-se o PDF e sai a linha padronizada por data (EXAMES MARCOS), com N/L e os alterados em negrito; culturas com antibiograma e anatomopatológicos saem resumidos com a versão ultrarresumida. Faixa verde-menta à esquerda para o laudo, folha de resultado à direita, avisos em âmbar embaixo. Também chamada de formatador de laboratório, leitor de PDF de exames ou padronizador de culturas.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+/* VOICE  work tool, calm and clinical; nothing decorative
+   IDEA   the lab report goes in on the left (pasted or dropped as PDF), the typed record comes out on the right, altered values inked bold
+   PICTURE the result sheet, exactly what pastes into Tasy, with the warnings under it
+   COLOUR white ground, black ink, one mint field for the input side, a small amber for warnings; night: black with mint ink
+   TYPE   Space Grotesk 700 + Inter; the sheet in Arial like the record
+   LAYOUT laptop: header row, mint input column left (drop zone, text), sheet + checks + warnings right; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#000000);--ink:light-dark(#0a0a0a,#f1f4f2);--field:light-dark(#b8f5d0,#0b1a12);--fink:light-dark(#0a0a0a,#b8f5d0);--sheet:light-dark(#ffffff,#0a0a0a);--rule:light-dark(#0a0a0a,#2c3d33);--muted:light-dark(#36443b,#a3b4aa);--btn:light-dark(#0a0a0a,#b8f5d0);--btnink:light-dark(#b8f5d0,#000000);--warn:light-dark(#9a4a00,#ffc46b);--warnbg:light-dark(#fff6e8,#1d1406)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+button,select{font:600 15px/1 Inter,system-ui,sans-serif;min-height:44px;border-radius:10px;cursor:pointer}
+button:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,.drop:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>if (/[?&]embed=1(&|$)/.test(location.search)) document.documentElement.classList.add('embed');</script>
+</head>
+<body>
+<style>
+.wrap{max-width:1280px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,16px) 28px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:0 0 6px;--claude-color:var(--ink);--claude-background:transparent;--claude-font-family:Inter,system-ui,sans-serif}
+.top h1{font:700 clamp(30px,4vw,42px)/1.05 "Space Grotesk",Inter,system-ui,sans-serif;letter-spacing:-.02em;margin:0;flex:1 1 auto;text-wrap:balance}
+.hublink{font-size:14px;font-weight:600;color:var(--ink);text-underline-offset:3px;display:inline-flex;align-items:center;min-height:44px}
+.hublink[hidden]{display:none}
+.hublink:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
+.embed .top,.embed .lede,.embed .foot2{display:none}
+.embed .wrap{padding:12px max(2vw,12px) 10px}
+.embed .main{height:calc(100svh - 60px);min-height:520px}
+.embed .foot{margin-top:8px}
+@media(max-width:700px){.embed .main{height:auto;min-height:0}}
+.lede{margin:0 0 18px;max-width:76ch;color:var(--muted)}
+</style>
+<div class="wrap">
+<header class="top"><h1>Exames, culturas e AP</h1><a class="hublink" id="hubLink" href="../ferramentas/" hidden>Todas as ferramentas</a></header>
+<p class="lede">Cole o laudo ou arraste o PDF do laboratório. O laboratório sai no padrão EXAMES MARCOS (uma linha por coleta, N/L, alterados em negrito) e as culturas e anatomopatológicos no padrão Tasy, com a versão ultrarresumida.</p>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);column-gap:24px;height:min(80svh,900px);min-height:600px}
+.inp{background:var(--field);color:var(--fink);border-radius:14px;padding:16px 16px 14px;display:flex;flex-direction:column;gap:8px}
+.drop{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;border:2px dashed var(--fink);border-radius:12px;padding:12px 14px;cursor:pointer;background:transparent;color:var(--fink)}
+.drop strong{font-weight:700}
+.drop small{flex-basis:100%;font-size:13px;opacity:.85}
+.drop.over{background:var(--sheet);border-style:solid}
+.files{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.files:empty{display:none}
+.files li{display:inline-flex;align-items:center;gap:6px;background:var(--sheet);color:var(--ink);border:1px solid var(--rule);border-radius:999px;padding:2px 4px 2px 12px;font-size:13px;max-width:100%}
+.files li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.files li em{font-style:normal;color:var(--muted)}
+.files li button{min-height:32px;min-width:32px;border:0;background:transparent;color:var(--ink);font-size:18px;line-height:1;border-radius:999px;padding:0}
+.inrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.inrow select{background:var(--sheet);color:var(--ink);border:1px solid var(--rule);padding:0 12px;font-weight:600}
+#det{font-size:13px;color:var(--fink);opacity:.85}
+.sample{margin:0;font-size:13px;opacity:.8}
+.sample[hidden]{display:none}
+textarea{flex:1;width:100%;resize:none;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink);background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:12px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pri{background:var(--btn);color:var(--btnink);border:0;padding:0 18px}
+.sec{background:transparent;color:var(--fink);border:1px solid var(--fink);padding:0 16px}
+button:disabled{opacity:.45;cursor:not-allowed}
+#iarow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#iarow[hidden]{display:none}
+#nivel{background:transparent;color:var(--fink);border:1px solid var(--fink);padding:0 10px}
+.linkbtn{display:inline-flex;align-items:center;min-height:44px;border-radius:10px;font:600 15px/1 Inter,system-ui,sans-serif;text-decoration:none}
+.linkbtn[hidden]{display:none}
+.linkbtn:focus-visible,.foot2 a:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
+.hint{margin:0;font-size:13px;line-height:1.45}
+#iast{margin:0;font-size:14px;font-weight:600;min-height:1.4em}
+@media(max-width:700px){
+.main{grid-template-columns:minmax(0,1fr);height:auto;min-height:0;row-gap:16px}
+textarea{flex:none;height:38svh;font-size:16px}
+}
+</style>
+<div class="main">
+<section class="inp" aria-label="Laudo">
+<div class="drop" id="drop" role="button" tabindex="0" aria-describedby="dropHint">
+<strong>Arraste o PDF do laudo aqui</strong><span>ou toque para escolher</span>
+<small id="dropHint">PDF do laboratório, lido neste navegador.</small>
+</div>
+<input type="file" id="file" accept=".pdf,application/pdf,image/*" multiple hidden>
+<ul class="files" id="files" aria-label="Arquivos carregados"></ul>
+<div class="inrow">
+<select id="tipo" aria-label="Tipo de laudo">
+<option value="auto">Tipo: detectar</option>
+<option value="lab">Laboratório</option>
+<option value="cult">Cultura</option>
+<option value="ap">Anatomopatológico</option>
+</select>
+<span id="det" aria-live="polite"></span>
+</div>
+<p class="sample" id="sample">Exemplo fictício das skills. Cole o seu laudo por cima ou arraste o PDF.</p>
+<textarea id="src" spellcheck="false" wrap="off" aria-label="Texto do laudo" aria-describedby="sample">Coleta: 10/09/2026 06:10    Liberação: 10/09/2026 08:02
+Hemoglobina ........ 10,9 g/dL      (13,5 a 17,5)      L
+Hematócrito ........ 33,1 %         (41 a 53)          L
+Leucócitos ......... 14.320 /mm³    (4.000 a 11.000)   H
+  Neutrófilos ...... 11.170 /mm³
+  Linfócitos ....... 1.580 /mm³
+  Monócitos ........ 1.290 /mm³
+  Eosinófilos ...... 230 /mm³
+  Basófilos ........ 50 /mm³
+Plaquetas .......... 312 x10³/µL    (150 a 450)
+Ureia .............. 48 mg/dL       (15 a 40)          H
+Creatinina ......... 1,02 mg/dL     (0,70 a 1,30)
+TFG (CKD-EPI) ...... 88 mL/min/1,73m²
+Sódio .............. 136 mmol/L     (136 a 145)
+Potássio ........... 3,4 mmol/L     (3,5 a 5,1)        L
+Magnésio ........... 1,6 mg/dL      (1,6 a 2,6)
+PCR ................ 187,4 mg/L     (inferior a 5,0)
+TTPA ............... 31,2 s    Relação: 1,04
+TP ................. 13,8 s    Atividade: 82 %    RNI: 1,12
+Lipase ............. em análise
+
+HEMOCULTURA
+TEMPO DE POSITIVIDADE 16:58 hora e minutos
+RESULTADO Staphylococcus epidermidis
+MECANISMO DE RESISTÊNCIA Isolado resistente à oxacilina
+CIPROFLOXACINA RESISTENTE CLINDAMICINA RESISTENTE
+GENTAMICINA RESISTENTE LINEZOLIDA SENSIVEL
+VANCOMICINA SENSIVEL
+RESULTADO Pseudomonas aeruginosa
+MECANISMO DE RESISTÊNCIA Possível produtor de betalactamase tipo AmpC
+AMICACINA SENSIVEL CEFEPIME SENSIVEL IMIPENEM SENSIVEL
+MEROPENEM SENSIVEL PIPERACILINA/TAZOBACTAM SENSIVEL
+MÉTODO: FLUOROMETRIA
+MATERIAL: SANGUE DE CATETER VENOSO CENTRAL
+Data: 13/10/2025</textarea>
+<div class="acts">
+<div id="iarow" hidden>
+<button id="ia" class="pri" type="button">Ler com IA</button>
+<select id="nivel" aria-label="Modelo da IA"><option value="default">Padrão</option><option value="complex">Máximo</option><option value="quick">Rápido</option></select>
+</div>
+<a id="iaLink" class="pri linkbtn" href="#" target="_blank" rel="noopener" hidden>Ler com IA no Claude</a>
+<button id="limpar" class="sec" type="button">Limpar</button>
+</div>
+<p id="iast" role="status" aria-live="polite"></p>
+<p class="hint" id="hint">Versão local: lê o texto e o PDF na hora, sem enviar nada para lugar nenhum.</p>
+</section>
+
+<style>
+.right{display:flex;flex-direction:column;gap:12px;min-height:0}
+.prev{flex:1;background:var(--sheet);border:1px solid var(--rule);border-radius:14px;display:flex;flex-direction:column;overflow:hidden;min-height:0}
+.prevhead{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 12px 10px 18px;border-bottom:1px solid var(--rule)}
+.prevhead strong{font-weight:600;margin-right:auto}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:10px;overflow:hidden}
+.seg[hidden]{display:none}
+.seg button{min-height:36px;border:0;border-radius:0;background:transparent;color:var(--ink);padding:0 12px;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--btn);color:var(--btnink)}
+#cnt{font-size:13px;color:var(--muted);white-space:nowrap}
+.copy{display:flex;gap:8px;flex-wrap:wrap}
+.copy .sec{color:var(--ink);border-color:var(--rule)}
+.copy button[hidden]{display:none}
+#out{flex:1;overflow:auto;padding:16px 20px 22px;font:15px/1.6 Arial,Helvetica,sans-serif;overflow-wrap:anywhere}
+#out b{font-weight:700}
+#out .empty{margin:0;color:var(--muted);font-family:Inter,system-ui,sans-serif}
+#out.streaming{opacity:.85}
+.prev.ok{animation:ok .9s ease-out}
+@keyframes ok{from{box-shadow:0 0 0 5px var(--btn)}to{box-shadow:0 0 0 0 transparent}}
+#st{margin:0;padding:0 18px 10px;font-size:14px;font-weight:600}
+#st:empty{display:none}
+.conf{border-top:1px solid var(--rule);flex:none;max-height:45%;overflow:auto}
+.conf[hidden]{display:none}
+.conf summary{cursor:pointer;padding:10px 18px;font-size:14px;font-weight:600;min-height:44px;display:flex;align-items:center}
+.conf table{border-collapse:collapse;width:100%;font-size:13px}
+.conf th,.conf td{text-align:left;padding:5px 10px;border-top:1px solid var(--rule);vertical-align:top}
+.conf th{font-weight:600;color:var(--muted)}
+.conf td:nth-child(3){font-variant-numeric:tabular-nums;white-space:nowrap}
+.conf tr.alt td{font-weight:700}
+.conf .tw{padding:0 8px 10px}
+.pontos{background:var(--warnbg);border:1px solid var(--rule);border-radius:14px;padding:12px 18px;max-height:30%;overflow:auto;flex:none}
+.pontos h2{margin:0 0 6px;font:600 15px/1.3 Inter,system-ui,sans-serif;color:var(--warn)}
+.pontos ul{margin:0;padding-left:20px;font-size:14px;line-height:1.5}
+.pontos li{margin:2px 0}
+.pontos li::marker{color:var(--warn)}
+.pontos .none{margin:0;font-size:14px;color:var(--muted);list-style:none}
+@media(max-width:700px){.prev{min-height:380px}#out{overflow:visible}.conf{max-height:none}.pontos{max-height:none}.copy{flex-basis:100%}.copy button{flex:1 1 auto}}
+</style>
+<div class="right">
+<section class="prev" id="prev" aria-label="Resultado">
+<div class="prevhead">
+<strong id="ptitle">Resultado</strong>
+<div class="seg" id="seg" hidden><button type="button" data-v="local" aria-pressed="true">Local</button><button type="button" data-v="ia" aria-pressed="false">IA</button></div>
+<span id="cnt"></span>
+<div class="copy">
+<button id="cb" class="pri" type="button">Copiar com negrito</button>
+<button id="cp" class="sec" type="button">Copiar sem negrito</button>
+<button id="cu" class="sec" type="button" hidden>Copiar ultrarresumidas</button>
+</div>
+</div>
+<p id="st" role="status" aria-live="polite"></p>
+<div id="out"></div>
+<details class="conf" id="confBox" hidden>
+<summary id="confSum">Conferir valores lidos</summary>
+<div class="tw"><table><thead><tr><th scope="col">Data</th><th scope="col">Exame</th><th scope="col">Valor</th><th scope="col">Referência no laudo</th><th scope="col">Negrito</th></tr></thead><tbody id="confBody"></tbody></table></div>
+</details>
+</section>
+<section class="pontos" aria-label="Avisos">
+<h2>Avisos (fora do prontuário)</h2>
+<ul id="pl"></ul>
+</section>
+</div>
+</div>
+
+<style>
+.foot{margin:16px 0 0;font-size:13px;color:var(--muted);max-width:90ch}
+.foot2{margin:6px 0 0;font-size:13px;color:var(--muted)}
+.foot2 a{color:var(--ink)}
+.foot2[hidden]{display:none}
+</style>
+<p class="foot" id="foot">Tudo roda neste navegador: o texto e o PDF não são enviados nem salvos. Atalho: Ctrl+Enter copia com negrito.</p>
+<p class="foot2" id="ghRow" hidden>Versão offline, sem IA, para abrir em qualquer computador: <a id="ghLink" href="#" target="_blank" rel="noopener"></a></p>
+</div>
+
+<script id="skill" type="application/json">null</script>
+<script>
+/* Exames, culturas e AP — motor local (sem rede).
+   Labs no padrão EXAMES MARCOS; culturas e anatomopatológicos no padrão da skill culturas-e-anatomopatologicos.
+   EXM.process(texto, {hoje, tipo:'auto'|'lab'|'cult'|'ap'}) -> {text, avisos, conf, ultra}
+   O texto de saída marca o negrito dos alterados com **…** (a página converte). */
+(function (root) {
+'use strict';
+
+/* ---------- utilidades ---------- */
+function foldA(s) {
+  let o = '';
+  for (const ch of s) {
+    let b = ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (b.length !== ch.length) b = ch;
+    let u = b.toLowerCase();
+    if (u.length !== b.length) u = b;
+    o += u;
+  }
+  return o;
+}
+const squash = s => s.replace(/[ \t\u00a0]+/g, ' ').trim();
+const cap1 = s => s.replace(/^([\s"'(\[]*)(\p{Ll})/u, (m, a, b) => a + b.toUpperCase());
+const p2 = n => String(n).padStart(2, '0');
+function mkDate(d, m, y, hoje) {
+  d = +d; m = +m;
+  if (!(d >= 1 && d <= 31 && m >= 1 && m <= 12)) return null;
+  let Y;
+  if (y) { Y = +y; if (String(y).length === 2) Y += 2000; }
+  else {
+    Y = hoje.getFullYear();
+    if (new Date(Y, m - 1, d) > new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + 1)) Y -= 1;
+  }
+  return { d, m, Y };
+}
+const dL = o => `${p2(o.d)}/${p2(o.m)}/${o.Y}`;
+const dK = o => o ? o.Y * 10000 + o.m * 100 + o.d : 99999999;
+function num(raw) {
+  let s = String(raw).replace(/\s+/g, '').replace(/^[<>≤≥]=?/, '');
+  if (/,/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  const n = parseFloat(s);
+  return isFinite(n) ? n : null;
+}
+const thou = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const joinE = a => a.length <= 1 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1];
+
+/* ---------- laboratório: dicionário ---------- */
+const DEFS = [
+  ['Hb', 'Hb', 'hemoglobina|hgb|hb', 'main'],
+  ['Ht', '', 'hematocrito|hto|hct|ht', 'omit'],
+  ['Idx', '', 'hemacias|eritrocitos|volume corpuscular medio|hemoglobina corpuscular media|concentracao de hemoglobina corpuscular media|vcm|hcm|chcm|rdw-cv|rdw-sd|rdw|vpm|mpv', 'omit'],
+  ['Leuco', 'Leuco', 'leucocitos|leucocito|leucos|leuco|leuc|globulos brancos|gb|wbc', 'main'],
+  ['Neutr', '', 'neutrofilos totais|neutrofilos|neutr|neut', 'diff'],
+  ['Bast', '', 'bastonetes|bastoes|bast', 'diff'],
+  ['Seg', '', 'segmentados|segm|seg', 'diff'],
+  ['Linf', '', 'linfocitos tipicos|linfocitos|linf', 'diff'],
+  ['Blast', 'Blastos', 'blastos', 'cell'],
+  ['DiffOmit', '', 'monocitos|mono|eosinofilos|eos|basofilos|baso|mielocitos|metamielocitos|promielocitos|linfocitos atipicos|linfocitos reativos', 'omit'],
+  ['Plaq', 'Plaq', 'plaquetas|plaqs|plaq|plq|plt|pqt', 'main'],
+  ['Ur', 'Ur', 'ureia|urea|ur|u', 'main'],
+  ['Cr', 'Cr', 'creatinina|creat|cr', 'main'],
+  ['TFG', '', 'taxa de filtracao glomerular|filtracao glomerular|ckd-epi|tfge|tfg|egfr', 'omit'],
+  ['Na', 'Na', 'sodio|na', 'main'],
+  ['K', 'K', 'potassio|k', 'main'],
+  ['TGO', 'TGO', 'aspartato aminotransferase|transaminase oxalacetica|tgo|ast', 'main'],
+  ['TGP', 'TGP', 'alanina aminotransferase|transaminase piruvica|tgp|alt', 'main'],
+  ['GGT', 'GGT', 'gama glutamil transferase|gama-glutamiltransferase|gama gt|gama-gt|gamagt|ggt', 'main'],
+  ['FA', 'FA', 'fosfatase alcalina|falc|fa', 'main'],
+  ['BT', 'BT', 'bilirrubina total|bilirrubinas totais|bt', 'main'],
+  ['BD', 'BD', 'bilirrubina direta|bd', 'main'],
+  ['BI', 'BI', 'bilirrubina indireta|bi', 'main'],
+  ['CaI', 'Ca Iônico', 'calcio ionico|calcio ionizado|ca ionico|ca ionizado|ca ion|cai|ica', 'main'],
+  ['PCR', 'PCR', 'proteina c reativa|pcr', 'main'],
+  ['TSH', 'TSH', 'hormonio tireoestimulante|tsh', 'main'],
+  ['T4L', 'T4L', 't4 livre|tiroxina livre|t4l', 'main'],
+  ['TTPa', 'TTPa', 'tempo de tromboplastina parcial ativada|ttpa|kptt|aptt', 'main'],
+  ['RNI', 'RNI', 'rni|inr', 'main'],
+  ['TPomit', '', 'tempo de protrombina|atividade de protrombina|atividade|tap|tp', 'omit'],
+  ['PH', 'PH', 'ph', 'gas'],
+  ['PCO2', 'PCO2', 'pco2|paco2', 'gas'],
+  ['PO2', 'PO2', 'po2|pao2', 'gas'],
+  ['HCO3', 'HCO3', 'bicarbonato|hco3', 'gas'],
+  ['Lact', 'Lactato', 'lactato|lact', 'lact'],
+  ['GasOmit', '', 'base excess|bicarbonato padrao|hco3 padrao|hco3 std|saturacao de o2|ctco2|co2 total|bee|be|sato2|so2', 'omit'],
+  ['Other', null, 'proteinas totais|acido urico|acido folico|vitamina b12|25-oh vitamina d|vitamina d|hemoglobina glicada|hba1c|colesterol total|colesterol|triglicerides|triglicerideos|hdl|ldl|beta-hcg|bhcg|ca 19-9|ca 125|cea|psa|alfafetoproteina|amonia|vhs|reticulocitos|calcio total|calcio|ca|magnesio|mg|fosforo|fosfato|albumina|globulinas|amilase|lipase|creatinofosfoquinase|cpk|ck-mb|ckmb|ck|desidrogenase latica|dhl|ldh|glicose|glicemia|cloro|cloreto|troponina|procalcitonina|d-dimero|dimero-d|fibrinogenio|ferritina|ferro serico|ferro|transferrina|saturacao de transferrina|nt-probnp|bnp|cortisol|pth|nitrito|nitritos|proteinas|cetonas|corpos cetonicos|urobilinogenio|densidade|bacterias|cilindros|cristais|celulas epiteliais', 'other']
+];
+const ALIASES = [];
+for (const [key, out, alts, kind] of DEFS) for (const a of alts.split('|')) ALIASES.push({ a, key, out, kind, short: a.replace(/[^a-z0-9]/g, '').length <= 3 });
+ALIASES.sort((x, y) => y.a.length - x.a.length);
+const AMAP = new Map(ALIASES.map(x => [x.a, x]));
+const ALIAS_RE = new RegExp('(?<![a-z0-9])(' + ALIASES.map(x => x.a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+')).join('|') + ')(?![a-z0-9])', 'g');
+const OUT_ORDER = ['Hb', 'Leuco', 'Plaq', 'Ur', 'Cr', 'Na', 'K', 'TGO', 'TGP', 'GGT', 'FA', 'BT', 'BD', 'BI', 'CaI', 'PCR', 'TSH', 'T4L', 'TTPa', 'RNI'];
+const GAS_ORDER = ['PH', 'PCO2', 'PO2', 'HCO3', 'Lact'];
+const PENDING = /em analise|pendente|cancelad|a liberar|aguardando|nao realizad|em andamento|resultado a seguir|nao coletad|amostra insuficiente/;
+const TEXTVAL = /^[\s.:=\-–]*(negativ\w*|positiv\w*|nao reagente|reagente|ausentes?|presentes?|tracos|raras?|raros|numeros[ao]s|incontaveis|\+{1,4})/;
+const SECTION = /^\s*(hemograma|eritrograma|leucograma|plaquetograma|bioquimica|coagulograma|gasometria|gaso\b|urina|eas\b|u1\b|sumario de urina|elementos anormais|sedimentoscopia|eletrolitos|funcao renal|funcao hepatica|perfil|marcadores|enzimas)/;
+
+function prepLabText(text) {
+  const t = text.replace(/\r\n?/g, '\n').normalize('NFC');
+  return t.split('\n').map(line => {
+    if (line.length < 260) return line;
+    const F = foldA(line);
+    const cuts = [];
+    let m; ALIAS_RE.lastIndex = 0;
+    while ((m = ALIAS_RE.exec(F))) { const d = AMAP.get(m[1].replace(/\s+/g, ' ')); if (d && !d.short && m.index > 0) cuts.push(m.index); }
+    const re2 = /colet\w*\s*(?:em|:)|liberad\w*\s*(?:em|:)|libera[cç][aã]o\s*:/g;
+    while ((m = re2.exec(F))) cuts.push(m.index);
+    if (cuts.length < 3) return line;
+    cuts.sort((a, b) => a - b);
+    let out = '', last = 0;
+    for (const c of cuts) { out += line.slice(last, c) + '\n'; last = c; }
+    return out + line.slice(last);
+  }).join('\n');
+}
+
+function refsOf(t) {
+  const refs = [];
+  let m;
+  const rng = /(\d[\d.,]*)\s*(?:a|-|–|ate|à)\s*(\d[\d.,]*)/g;
+  while ((m = rng.exec(t))) { const lo = num(m[1]), hi = num(m[2]); if (lo != null && hi != null && hi >= lo) refs.push({ lo, hi, txt: m[0] }); }
+  const up = /(?:inferior a|menor que|menor ou igual a|ate|<=?|≤)\s*(\d[\d.,]*)/g;
+  while ((m = up.exec(t))) { const hi = num(m[1]); if (hi != null && !refs.some(r => r.txt && r.txt.includes(m[1]))) refs.push({ hi, txt: m[0] }); }
+  const dn = /(?:superior a|maior que|maior ou igual a|acima de|>=?|≥)\s*(\d[\d.,]*)/g;
+  while ((m = dn.exec(t))) { const lo = num(m[1]); if (lo != null) refs.push({ lo, txt: m[0] }); }
+  return refs;
+}
+const AMBIG = new Set(['na', 'u', 'k', 'cr', 'fa', 'bi', 'bd', 'bt', 'ht', 'hb', 'be', 'ca', 'mg', 'ph', 'gb', 'seg', 'linf', 'bast', 'neut', 'neutr', 'leuc', 'leuco', 'plq', 'plaq', 'plt', 'pqt', 'ur', 'tp', 'tap', 'atividade', 'lact', 'falc', 'creat']);
+const UNITLIKE = new Set(['mg', 'u']);
+const URINE_OK = new Set('hemoglobina|hb|leucocitos|leucocito|leucos|leuco|ph|hemacias|eritrocitos|nitrito|nitritos|proteinas|glicose|cetonas|corpos cetonicos|urobilinogenio|densidade|bacterias|cilindros|cristais|celulas epiteliais'.split('|'));
+const GAS_OK = new Set('ph|pco2|paco2|po2|pao2|hco3|bicarbonato|lactato|lact|sodio|na|potassio|k|calcio ionico|calcio ionizado|ca ionico|ca ionizado|ca ion|cai|ica|glicose|glicemia|cloro|cloreto|hemoglobina|hb|hematocrito|hto|hct|ht|base excess|be|bee|sato2|so2|saturacao de o2|ctco2|co2 total|bicarbonato padrao|hco3 padrao|hco3 std'.split('|'));
+const FLAG_RE = /(?:^|[\s(*])(?<!\/\s*)(h|l|↑|↓|alto|alta|baixo|baixa|elevad[oa]|aumentad[oa]|diminuid[oa]|reduzid[oa]|critico|critica)(?=[\s)*!]|$)(?!\s*(?:risco|:|\d|a\s+\d|de\s+risco))/;
+
+function gridToText(text, avisos) {
+  const L = text.replace(/\r\n?/g, '\n').split('\n');
+  const DT = /^\s*(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)(?:\s+(\d{1,2}[:h]\d{2}))?\s*$/;
+  const out = [];
+  let i = 0, used = false;
+  while (i < L.length) {
+    const cells = L[i].split(/\t|\s{2,}/);
+    const dcols = cells.map((c, k) => DT.test(c) ? k : -1).filter(k => k >= 0);
+    if (dcols.length < 2 || cells.filter(c => c.trim()).length - dcols.length > 2) { out.push(L[i]); i++; continue; }
+    const refCol = cells.findIndex(c => /refer|^\s*v\.?\s?r\.?\s*$|^\s*ref/i.test(c));
+    const rows = [];
+    let k = i + 1;
+    for (; k < L.length; k++) {
+      if (!L[k].trim()) break;
+      const c = L[k].split(/\t|\s{2,}/);
+      if (c.length < 2 || !/\p{L}/u.test(c[0])) break;
+      if (c.map((x, n) => DT.test(x) ? n : -1).filter(n => n >= 0).length >= 2) break;
+      rows.push(c);
+    }
+    if (!rows.length) { out.push(L[i]); i++; continue; }
+    const tabbed = /\t/.test(L[i]);
+    if (!tabbed && rows.some(r => r.length !== cells.length)) avisos.push('Tabela cumulativa sem tabulação: confira se cada valor caiu na data certa.');
+    for (const dc of dcols) {
+      const [, dd, tt] = cells[dc].match(DT);
+      const parts = [];
+      for (const r of rows) {
+        const v = (r[dc] || '').trim();
+        if (!v || /^[-–—]$/.test(v)) continue;
+        const ref = refCol >= 0 && r[refCol] ? ` (${r[refCol].trim().replace(/^\(|\)$/g, '')})` : '';
+        parts.push(`${r[0].trim()} ${v}${ref}`);
+      }
+      if (parts.length) out.push(`${dd}${tt ? ' ' + tt.replace('h', ':') : ''}: ${parts.join('  ')}`);
+    }
+    used = true;
+    i = k;
+  }
+  if (used) avisos.push('Li uma tabela cumulativa (uma coluna por data) — confira os valores de cada data.');
+  return out.join('\n');
+}
+function parseLabs(text, hoje, avisos) {
+  let T = prepLabText(gridToText(text, avisos));
+  let F = foldA(T);
+  const labDate = (d, m, y) => { const o = mkDate(d, m, y, hoje); return o && o.Y >= hoje.getFullYear() - 3 ? o : null; };
+  const blank = (a, b) => { const s = ' '.repeat(b - a); T = T.slice(0, a) + s + T.slice(b); F = F.slice(0, a) + s + F.slice(b); };
+  const TM = '(?:\\s*(?:as|às|-|,)?\\s*(\\d{1,2})[:h](\\d{2})(?::\\d{2})?)?';
+  const ev = [];
+  // nascimento: nunca é data de coleta
+  for (const m of F.matchAll(/(?:data\s+de\s+nascimento|nascimento|\bd\.?\s?n\.?)\s*:?\s*\d{1,2}\/\d{1,2}\/\d{2,4}/g)) blank(m.index, m.index + m[0].length);
+  for (const m of F.matchAll(new RegExp('(?:data\\s+(?:da|de)\\s+coleta|dt\\.?\\s*(?:de\\s+)?coleta|colet(?:ad[oa]s?|a)(?:\\s+em)?)\\s*:?\\s*(\\d{1,2})\\/(\\d{1,2})\\/(\\d{2,4})' + TM, 'g')))
+    ev.push({ t: 'label', pos: m.index, end: m.index + m[0].length, date: labDate(m[1], m[2], m[3]), time: m[4] ? `${p2(m[4])}h${m[5]}` : null });
+  for (const m of F.matchAll(new RegExp('(?:data\\s+(?:da|de)\\s+libera[cç][aã]o|liberad[oa]s?(?:\\s+em)?|libera[cç][aã]o|data\\s+de\\s+impress[aã]o|impresso\\s+em|emitido\\s+em|assinado\\s+(?:eletronicamente\\s+)?em)\\s*:?\\s*(\\d{1,2})\\/(\\d{1,2})\\/(\\d{2,4})' + TM, 'g')))
+    ev.push({ t: 'lib', pos: m.index, end: m.index + m[0].length, date: labDate(m[1], m[2], m[3]) });
+  // cabeçalhos no início da linha: data solta, "Data:", hoje/ontem
+  let off = 0;
+  for (const ln of F.split('\n')) {
+    let m;
+    if (!ev.some(e => e.pos >= off && e.pos < off + ln.length && (e.t === 'label' || e.t === 'lib'))) {
+      if ((m = ln.match(/^[ \t]*[-•*]?[ \t]*(?:data[ \t]*:?[ \t]*)?\(?[ \t]*(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?[ \t]*\)?(?:[ \t]*\(?[ \t]*(?:as[ \t]+)?(\d{1,2})(?:[:h](\d{2})|h)[ \t]*\)?)?[ \t]*[:\-–]?/)) && m[0].trim()) {
+        const o = labDate(m[1], m[2], m[3]);
+        if (o) ev.push({ t: 'hdr', pos: off, end: off + m[0].length, date: o, time: m[4] ? `${p2(m[4])}h${m[5] || ''}` : null });
+      } else if ((m = ln.match(/^[ \t]*[-•*]?[ \t]*(?:labs?[ \t]+(?:de[ \t]+)?)?(hoje|ontem)\b(?:[ \t]*\(?[ \t]*(?:as[ \t]+)?(\d{1,2})(?:[:h](\d{2})|h)[ \t]*\)?)?[ \t]*:?/))) {
+        const d = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - (m[1] === 'ontem' ? 1 : 0));
+        ev.push({ t: 'hdr', pos: off, end: off + m[0].length, date: { d: d.getDate(), m: d.getMonth() + 1, Y: d.getFullYear() }, time: m[2] ? `${p2(m[2])}h${m[3] || ''}` : null });
+      }
+    }
+    const sec = ln.match(SECTION);
+    if (sec && !/\d/.test(ln.slice(sec.index, sec.index + sec[0].length + 2))) {
+      const s = sec[1];
+      if (!/gaso/.test(s)) ev.push({ t: 'sec', pos: off + sec.index + (sec[0].length - sec[1].length), kind: /urina|eas|u1|sumario|elementos anormais|sedimento/.test(s) ? 'urine' : 'other' });
+    }
+    const g = ln.match(/gaso\w*(?:[ \t]+(arterial|venosa|art|ven)\w*)?(?:[ \t]*\(?[ \t]*(?:as[ \t]+)?(\d{1,2})(?:[:h](\d{2})|h)[ \t]*\)?)?/);
+    if (g) ev.push({ t: 'sec', pos: off + g.index, kind: 'gas', gas: /arterial|art\b|arteri/.test(ln) ? 'arterial' : /venos|ven\b/.test(ln) ? 'venosa' : 'gas', time: g[2] && /^\s*:/.test(ln.slice(g.index + g[0].length)) ? `${p2(g[2])}h${g[3] || ''}` : null });
+    off += ln.length + 1;
+  }
+  for (const m of F.matchAll(/\n[ \t]*\n/g)) ev.push({ t: 'sec', pos: m.index, kind: 'blank' });
+  for (const e of ev) if (e.t !== 'sec') blank(e.pos, e.end);
+  // exames
+  const hits = [];
+  let m; ALIAS_RE.lastIndex = 0;
+  while ((m = ALIAS_RE.exec(F))) {
+    const d = AMAP.get(m[1].replace(/\s+/g, ' '));
+    if (!d) continue;
+    const j = m.index + m[1].length;
+    if (/^\s*[\/²³]/.test(F.slice(j, j + 3)) && d.short) continue;
+    if (F[j] === '/' || F[j] === '²' || F[j] === '³') continue;
+    if (UNITLIKE.has(d.a) && /\d\s?$/.test(F.slice(Math.max(0, m.index - 2), m.index))) continue;
+    hits.push({ t: 'hit', pos: m.index, end: j, d, name: squash(T.slice(m.index, j)) });
+  }
+  const all = [...ev, ...hits].sort((a, b) => a.pos - b.pos || (a.t === 'hit') - (b.t === 'hit'));
+  const firstLabel = ev.find(e => e.t === 'label'), firstHit = hits[0];
+  const footer = !!(firstLabel && firstHit && firstLabel.pos > firstHit.pos);
+  const anyLabel = !!firstLabel;
+  const items = [], missing = [];
+  let st = { date: null, time: null, gas: null, urine: false, block: 0 }, ord = 0, pend = [];
+  const nextStop = (i) => { for (let k = i + 1; k < all.length; k++) { const e = all[k]; if (e.t === 'hit' || e.t === 'hdr' || (e.t === 'sec' && e.kind !== 'blank') || (e.t === 'label' && !footer)) return e.pos; } return F.length; };
+  let unconsumed = 0;
+  for (let i = 0; i < all.length; i++) {
+    const e = all[i];
+    if (e.t === 'hdr') { st = { date: e.date, time: e.time, gas: null, urine: false, block: st.block + 1 }; continue; }
+    if (e.t === 'label') {
+      if (footer) { for (const it of pend) { it.date = e.date; it.time = e.time; } pend = []; st.date = e.date; st.time = e.time; st.urine = false; st.gas = null; }
+      else { st = { date: e.date, time: e.time, gas: null, urine: false, block: st.block + 1 }; }
+      continue;
+    }
+    if (e.t === 'lib') { if (!anyLabel && !st.date && e.date) { st.date = e.date; st.libUsed = true; for (const it of items) if (!it.date) it.date = e.date; } continue; }
+    if (e.t === 'sec') {
+      if (e.kind === 'gas') { st.gas = e.gas; st.urine = false; if (e.time && !st.time) st.time = e.time; }
+      else if (e.kind === 'urine') { st.urine = true; st.gas = null; }
+      else if (e.kind === 'blank') { st.urine = false; st.gas = null; }
+      else { st.urine = false; st.gas = null; }
+      continue;
+    }
+    const d = e.d;
+    if (st.urine && !URINE_OK.has(d.a)) st.urine = false;
+    if (st.gas && !GAS_OK.has(d.a)) st.gas = null;
+    const end = nextStop(i);
+    const seg = F.slice(e.end, end), segO = T.slice(e.end, end);
+    let vm = seg.match(/^[\s.:=\-–]*(?:\([^)]*\)\s*)?(?:[.\s]*)(?:resultado\s*\.*\s*:?\s*)?([<>≤≥]=?\s*)?(\d[\d.,]*)/);
+    let viaRes = false;
+    if (!vm && !AMBIG.has(d.a)) { vm = seg.match(/resultado\s*\.*\s*:?\s*([<>≤≥]=?\s*)?(\d[\d.,]*)/); viaRes = !!vm; }
+    const resCount = (seg.match(/resultado\s*\.*\s*:?\s*(?:[<>≤≥]=?\s*)?\d/g) || []).length;
+    if (!vm) {
+      const pre = seg.slice(0, 80);
+      if (resCount) unconsumed += resCount - (PENDING.test(pre) ? 1 : 0);
+      if (PENDING.test(pre) || (d.kind === 'omit' && !st.urine)) continue;
+      const tv = seg.match(TEXTVAL) || (!AMBIG.has(d.a) ? seg.match(/resultado\s*\.*\s*:?\s*(negativ\w*|positiv\w*|nao reagente|reagente|ausentes?|presentes?|tracos|raras?|raros|numeros[ao]s|incontaveis|\+{1,4})/) : null);
+      if (tv && (st.urine || d.kind === 'other')) {
+        const k = tv.index + tv[0].lastIndexOf(tv[1]);
+        items.push({ date: st.date, time: st.time, block: st.block, ord: ord++, key: d.key, out: d.out, kind: d.kind, name: e.name, raw: segO.substr(k, tv[1].length), text: true, gas: null, urine: st.urine, flagged: false });
+        if (footer) pend.push(items[items.length - 1]);
+        continue;
+      }
+      if (!d.short && (d.kind === 'main' || d.kind === 'gas')) missing.push({ key: d.key, out: d.out || e.name, date: st.date, i });
+      continue;
+    }
+    const own = (viaRes || /^[\s.:=\-–]*(?:\([^)]*\)\s*)?[.\s]*resultado/.test(seg)) ? 1 : 0;
+    if (resCount > own) unconsumed += resCount - own;
+    const kindNow = st.urine ? 'urine' : d.kind;
+    if (d.kind === 'omit' && !(st.urine && /hemacias|eritrocitos|leucocitos/.test(d.a))) continue;
+    const vStart = vm.index + vm[0].length - vm[2].length - (vm[1] ? vm[1].length : 0);
+    const valRaw = segO.substr(vStart, (vm[1] ? vm[1].length : 0) + vm[2].length).replace(/\s+/g, '').replace(/[.,]$/, '');
+    if (PENDING.test(seg.slice(0, Math.max(0, vStart)))) continue;
+    let restO = segO.slice(vm.index + vm[0].length), rest = seg.slice(vm.index + vm[0].length);
+    const um = rest.match(/^\s*(x\s*10\s*(?:\^\s*3|³|3|e3)\s*\/?\s*(?:[µu]l|mm³|mm3)?|10³\s*\/\s*[µu]l|mil\s*\/\s*mm[³3]|mil\b|k\s*\/\s*[µu]l|\/\s*mm[³3]|\/\s*[µu]l|%|[a-zµ%³²0-9]+(?:\s*\/\s*[a-zµ%³²0-9,.]+)*|\/\s*[a-zµ%³²0-9]+)?/);
+    const unit = um && um[1] ? um[1] : '';
+    rest = rest.slice(um ? um[0].length : 0); restO = restO.slice(um ? um[0].length : 0);
+    let v2 = null, u2 = '';
+    if (d.kind === 'diff') { const m2 = rest.match(/^\s*(\d[\d.,]*)\s*(x\s*10\s*(?:\^\s*3|³|3)\s*\/?\s*(?:[µu]l|mm³|mm3)?|%|\/\s*mm[³3]|\/\s*[µu]l)?/); if (m2) { v2 = m2[1]; u2 = m2[2] || ''; rest = rest.slice(m2[0].length); restO = restO.slice(m2[0].length); } }
+    let diff = null;
+    if (d.key === 'Leuco') { const pd = rest.match(/^\s*[\(\[]([^\)\]]{1,80})[\)\]]/); if (pd && /(?:^|[^a-z])(?:n\s*\/\s*l|n|l|s|b|seg\w*|bast\w*|linf\w*|neut\w*)\s*[:=]?\s*\d/.test(pd[1]) && !/^\s*[<>]?\s*\d[\d.,]*\s*(?:a|-|–|ate)\s*\d/.test(pd[1])) { diff = restO.substr(pd.index + pd[0].indexOf(pd[1]), pd[1].length); rest = rest.slice(pd[0].length); restO = restO.slice(pd[0].length); } }
+    let rel = null;
+    if (d.key === 'TTPa') { const rm = seg.match(/(?:relacao|rel\.?|\br)\s*\.*\s*:?\s*(\d[\d.,]*)/); if (rm) rel = segO.substr(rm.index + rm[0].length - rm[1].length, rm[1].length).replace(/[.,]$/, ''); }
+    const refs = refsOf(rest);
+    const noRef = rest.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/(?:valor(?:es)?\s+de\s+refer\w*|v\.?\s?r\.?|ref(?:er[eê]ncia)?\.?)\s*:?[^\n]*/g, ' ');
+    const fl = noRef.replace(/\s+/g, ' ').slice(0, 40).match(FLAG_RE);
+    const v = num(valRaw);
+    let flagged = false, why = '';
+    if (fl) { flagged = true; why = 'sinalizado ' + fl[1].toUpperCase(); }
+    else if (refs.length && v != null && !valRaw.match(/^[<>≤≥]/)) {
+      const outAll = refs.every(r => (r.lo != null && v < r.lo) || (r.hi != null && v > r.hi));
+      if (outAll) { flagged = true; why = 'fora da referência ' + refs.map(r => r.txt.trim()).join(' / '); }
+    }
+    items.push({ date: st.date, time: st.time, block: st.block, ord: ord++, key: d.key, out: d.out, kind: kindNow === 'urine' ? d.kind : d.kind, name: e.name, raw: valRaw, unit, v2, u2, rel, diff, refs, flagged, why, gas: st.gas, urine: st.urine, text: false });
+    if (footer) pend.push(items[items.length - 1]);
+  }
+  if (st.libUsed) avisos.push('Sem data de coleta no laudo: usei a data de liberação — confira.');
+  for (const ms of missing) if (!items.some(it => it.key === ms.key && (!ms.date || !it.date || dK(it.date) === dK(ms.date)))) avisos.push(`Necessita esclarecimento: ${ms.out}${ms.date ? ' de ' + dL(ms.date) : ''} (valor não identificado)`);
+  if (unconsumed > 0) avisos.push(`Há ${unconsumed} resultado(s) no laudo que o modo local não reconheceu — confira no laudo ou use a IA.`);
+  return assembleLabs(items, avisos);
+}
+
+function niceName(n) {
+  n = n.replace(/\s*\.+\s*$/, '').trim();
+  if (/^ph$/i.test(n)) return 'pH';
+  if (n.length > 3 && n === n.toUpperCase()) return cap1(n.toLowerCase());
+  return n === n.toLowerCase() ? cap1(n) : n;
+}
+function fmtThousands(it) {
+  if ((it.key === 'Plaq' || it.key === 'Leuco') && /x\s*10|10³|10\s*\^|mil\b|k\s*\//i.test(it.unit)) {
+    const n = num(it.raw);
+    if (n != null) return thou(n * 1000);
+  }
+  return it.raw;
+}
+function assembleLabs(items, avisos) {
+  const conf = [];
+  const groups = new Map();
+  const gkey = it => (it.date ? dK(it.date) : 0) + '|' + (it.time || '') + '|' + (it.date ? '' : 'nd');
+  for (const it of items) {
+    let k = gkey(it);
+    if (!groups.has(k)) groups.set(k, [{ date: it.date, time: it.time, first: it.ord, items: [] }]);
+    const insts = groups.get(k);
+    let inst = insts[insts.length - 1];
+    const dupe = (it.kind === 'main' || it.kind === 'gas' || it.kind === 'lact') && !it.urine && inst.items.some(x => x.key === it.key && !!x.gas === !!it.gas && !x.urine);
+    if (dupe) { inst = { date: it.date, time: it.time, first: it.ord, items: [] }; insts.push(inst); }
+    inst.items.push(it);
+  }
+  const tmin = t => { const m = /^(\d{2})h(\d{2})?$/.exec(t || ''); return m ? +m[1] * 60 + +(m[2] || 0) : null; };
+  const insts = [...groups.values()].flat().sort((a, b) => (dK(a.date) - dK(b.date)) || ((tmin(a.time) != null && tmin(b.time) != null) ? tmin(a.time) - tmin(b.time) : 0) || a.first - b.first);
+  const lines = [], extras = [];
+  const datesOut = new Set();
+  for (const inst of insts) {
+    const its = inst.items;
+    const fields = {};
+    const extra = [];
+    const central = new Set(its.filter(x => !x.gas && !x.urine && x.kind === 'main').map(x => x.key));
+    for (const it of its) {
+      if (it.urine) { extra.push({ urine: true, it }); continue; }
+      if (it.kind === 'main') {
+        if (it.gas && central.has(it.key)) { extra.push({ it, label: `${it.out} gasometria` }); continue; }
+        if (!fields[it.key]) fields[it.key] = it; else extra.push({ it });
+      } else if (it.kind === 'gas' || it.kind === 'lact') { if (!fields[it.key]) fields[it.key] = it; }
+      else if (it.kind === 'other') extra.push({ it });
+      else if (it.kind === 'cell') { if (num(it.raw) > 0) extra.push({ it }); }
+    }
+    // N/L
+    let nl = null;
+    const D = k => its.find(x => x.key === k && !x.urine);
+    const classify = (val, unit) => { const n = num(val); if (n == null) return null; if (/%/.test(unit)) return ['pct', n]; if (/\/\s*mm|\/\s*[µu]l|mil|mm[³3]/i.test(unit)) return ['abs', n]; if (/\d\.\d{3}/.test(val) || n > 100) return ['abs', n]; return ['pct', n]; };
+    const base = it => { if (!it) return null; const a = {}; for (const [v, u] of [[it.raw, it.unit], [it.v2, it.u2]]) { if (!v) continue; const c = classify(v, u || ''); if (c && a[c[0]] == null) a[c[0]] = c[1]; } return a; };
+    const N = base(D('Neutr')), Bs = base(D('Bast')), Sg = base(D('Seg')), Lf = base(D('Linf'));
+    const LeucoIt = fields.Leuco;
+    if (!N && !Sg && !Lf && LeucoIt && LeucoIt.diff) {
+      const t = foldA(LeucoIt.diff);
+      const g = t.match(/n\s*\/\s*l\s*[:=]?\s*(\d+(?:[.,]\d+)?)/);
+      const grab = re => { const m1 = t.match(re); return m1 ? num(m1[1]) : null; };
+      const nn = grab(/(?:^|[^a-z])(?:n|neutr\w*|neut)\s*[:=]?\s*(\d+(?:[.,]\d+)?)/), ll = grab(/(?:^|[^a-z/])(?:l|linf\w*)\s*[:=]?\s*(\d+(?:[.,]\d+)?)/);
+      const ss = grab(/(?:^|[^a-z])(?:s|seg\w*)\s*[:=]?\s*(\d+(?:[.,]\d+)?)/), bb = grab(/(?:^|[^a-z])(?:b|bast\w*)\s*[:=]?\s*(\d+(?:[.,]\d+)?)/);
+      const neutr = nn != null ? nn : (ss != null ? ss + (bb || 0) : null);
+      if (neutr != null && ll) nl = Math.floor(neutr / ll + 0.5 + 1e-9);
+      else if (g) nl = Math.floor(num(g[1]) + 0.5 + 1e-9);
+    }
+    for (const b of ['abs', 'pct']) {
+      if (nl != null) break;
+      if (!Lf || Lf[b] == null || Lf[b] <= 0) continue;
+      let n = N && N[b] != null ? N[b] : (Sg && Sg[b] != null ? Sg[b] + (Bs && Bs[b] != null ? Bs[b] : 0) : null);
+      if (n == null) continue;
+      nl = Math.floor(n / Lf[b] + 0.5 + 1e-9);
+      break;
+    }
+    const B = (lbl, it, extraTxt) => { const s = `${lbl} ${fmtThousands(it)}`; conf.push({ data: inst.date ? dL(inst.date) : '—', exame: lbl, valor: fmtThousands(it), ref: it.refs && it.refs.length ? it.refs.map(r => r.txt.trim()).join(' / ') : '', alterado: it.flagged ? it.why : '' }); return (it.flagged ? `**${s}**` : s) + (extraTxt || ''); };
+    const parts = [];
+    for (const k of OUT_ORDER) {
+      const it = fields[k];
+      if (!it) continue;
+      if (k === 'Leuco') parts.push(B('Leuco', it, nl != null ? ` (N/L:${nl})` : ''));
+      else if (k === 'TTPa') parts.push(B('TTPa', it, it.rel ? ` (R ${it.rel})` : ''));
+      else parts.push(B(it.out, it));
+      if (k === 'Plaq' && !/x\s*10|10³|10\s*\^|mil\b|k\s*\//i.test(it.unit) && num(it.raw) != null && num(it.raw) < 2000) avisos.push(`Plaq ${it.raw}${inst.date ? ' de ' + dL(inst.date) : ''}: número sem unidade de milhar — confira se é ${thou(num(it.raw) * 1000)}`);
+    }
+    const hasGas = ['PH', 'PCO2', 'PO2', 'HCO3'].some(k => fields[k]);
+    if (hasGas) {
+      const gp = GAS_ORDER.filter(k => fields[k]).map(k => { const it = fields[k]; const s = `${it.out} ${it.raw}`; conf.push({ data: inst.date ? dL(inst.date) : '—', exame: it.out, valor: it.raw, ref: it.refs && it.refs.length ? it.refs.map(r => r.txt.trim()).join(' / ') : '', alterado: it.flagged ? it.why : '' }); return it.flagged ? `**${s}**` : s; });
+      const gt = its.map(x => x.gas).find(g => g === 'arterial' || g === 'venosa');
+      parts.push(`Gasometria: ${gp.join(', ')}${gt ? ` (${gt})` : ''}`);
+    } else if (fields.Lact) extra.push({ it: fields.Lact });
+    if (parts.length) {
+      const head = inst.date ? `- ${dL(inst.date)}${inst.time ? ` (${inst.time})` : ''}: ` : '- ';
+      if (!inst.date) avisos.push('Data da coleta não identificada: a linha saiu sem data — complete à mão.');
+      lines.push(head + parts.join(' | '));
+      if (inst.date) datesOut.add(dL(inst.date));
+    }
+    if (extra.length) extras.push({ date: inst.date, time: inst.time, items: extra });
+  }
+  // frase de não incluídos
+  let frase = '';
+  const groupsE = [];
+  for (const e of extras) {
+    const txts = [];
+    const ur = e.items.filter(x => x.urine);
+    for (const x of e.items.filter(y => !y.urine)) {
+      const it = x.it;
+      const nm = x.label || niceName(it.name);
+      const s = `${nm} ${it.raw}`;
+      txts.push(it.flagged ? `**${s}**` : s);
+    }
+    if (ur.length) txts.push('Urina 1: ' + ur.map(x => { const s = `${niceName(x.it.name)} ${x.it.raw}`; return x.it.flagged ? `**${s}**` : s; }).join(', '));
+    if (txts.length) groupsE.push({ date: e.date, time: e.time, txt: joinE(txts) });
+  }
+  if (groupsE.length) {
+    const many = new Set(lines.map(l => (l.match(/^- (\d{2}\/\d{2}\/\d{4})/) || [])[1]).filter(Boolean)).size > 1 || new Set(groupsE.map(g => g.date ? dL(g.date) : '')).size > 1;
+    const sameDayTimes = g => new Set(groupsE.filter(x => (x.date ? dL(x.date) : '') === (g.date ? dL(g.date) : '')).map(x => x.time || '')).size > 1;
+    frase = 'Exames realizados e não incluídos na linha padronizada: ' + groupsE.map(g => { const sfx = [many && g.date ? dL(g.date) : '', sameDayTimes(g) && g.time ? g.time : ''].filter(Boolean).join(' '); return g.txt + (sfx ? ` (${sfx})` : ''); }).join('; ') + ' — omitidos da linha principal por não fazerem parte do formato padronizado solicitado.';
+  }
+  return { lines, frase, conf };
+}
+
+/* ---------- culturas ---------- */
+const NEG_RE = /negativ|n[ãa]o houve crescimento|aus[êe]ncia de crescimento|sem crescimento|n[ãa]o (?:foi )?isolad|est[ée]ril|n[ãa]o h[áa] crescimento/i;
+const ABG_RE = /([A-ZÀ-Ü][A-ZÀ-Ü0-9/+\- ]*?[A-ZÀ-Ü0-9])\s+(?:(?:[<>]=?|[≤≥=])?\s*\d[\d.,]*\s+)?(SENS[IÍ]VEL\s+DOSE[- ]DEPENDENTE|SENS[IÍ]VEL\s+AUMENTANDO\s+EXPOSI[ÇC][ÃA]O|SENS[IÍ]VEL|RESISTENTE|INTERMEDI[AÁ]RI[OA]|SDD|S|R|I)(?![A-ZÀ-Ü])/g;
+function orgName(s) {
+  s = squash(s.replace(/[.;]\s*$/, ''));
+  const w = s.split(' ');
+  if (!w.length) return s;
+  return w.map((x, i) => i === 0 ? x.charAt(0).toUpperCase() + x.slice(1).toLowerCase() : (/^[A-Z]{2,}$/.test(x) && x.length <= 4 ? x : x.toLowerCase())).join(' ');
+}
+const orgShort = n => { const w = n.split(' '); return w.length >= 2 && !/spp?\.?$/i.test(w[1]) ? `${w[0].charAt(0)}. ${w.slice(1).join(' ')}` : n; };
+const prepA = list => (Array.isArray(list) ? list : [list]).every(x => /a$/i.test(String(x).split(/[\/\s]/)[0])) ? 'à' : 'a';
+function parseCulture(lines, hoje, avisos) {
+  const T = lines.join('\n');
+  let tipo = 'Cultura';
+  if (/hemocultura/i.test(T)) tipo = 'Hemocultura';
+  else if (/urocultura/i.test(T)) tipo = 'Urocultura';
+  else { const m = T.match(/cultura\s+(?:de|da|do|para)\s+([^\n:]+)/i); if (m) tipo = 'Cultura de ' + squash(m[1]).toLowerCase(); else if (/ponta de cateter/i.test(T)) tipo = 'Cultura de ponta de cateter'; }
+  const mm = T.match(/material\s*:?\s*([^\n]+)/i);
+  let material = mm ? squash(mm[1]).toLowerCase().replace(/^sangue\s+de\s+/, '') : '';
+  const dm = T.match(/(?:data(?:\s+da\s+coleta)?|colet\w*|colhid\w*)\s*:?\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/i) || T.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+  const date = dm ? mkDate(dm[1], dm[2], dm[3], hoje) : null;
+  const tpm = T.match(/tempo de positividade\s*:?\s*(\d{1,3})\s*[:h]\s*(\d{1,2})/i);
+  const met = T.match(/m[ée]todo\s*:?\s*([^\n]+)/i);
+  const orgs = []; let cur = null, neg = '';
+  for (const raw of lines) {
+    const l = raw.trim();
+    if (!l) continue;
+    let m;
+    if ((m = l.match(/^(?:resultado|microrganismo|micro-organismo|agente isolado|isolado|identifica[çc][ãa]o)\s*:?\s*(.+)$/i))) {
+      const v = m[1].trim();
+      if (NEG_RE.test(v)) { neg = v; cur = null; continue; }
+      if (/^ver abaixo|^segue/i.test(v)) continue;
+      const cnt = v.match(/(>?\s*\d[\d.]*\s*ufc\s*\/\s*ml)/i);
+      cur = { name: orgName(v.replace(cnt ? cnt[0] : '', '').replace(/[-–,]\s*$/, '')), count: cnt ? squash(cnt[1]).replace(/ufc\s*\/\s*ml/i, 'UFC/mL') : '', S: [], R: [], I: [], SDD: [], mech: [] };
+      orgs.push(cur); continue;
+    }
+    if ((m = l.match(/^(?:mecanismo de resist[êe]ncia|fen[óo]tipo de resist[êe]ncia|observa[çc][ãa]o)\s*:?\s*(.+)$/i))) { if (cur) cur.mech.push(m[1].trim()); continue; }
+    if (NEG_RE.test(l) && !orgs.length) { neg = l; continue; }
+    if (!cur) continue;
+    const U = l.toUpperCase();
+    ABG_RE.lastIndex = 0;
+    while ((m = ABG_RE.exec(U))) {
+      const drug = squash(l.substr(m.index, m[1].length)).toLowerCase();
+      if (/^(resultado|material|m[ée]todo|data|tempo|antibiograma|mecanismo)/.test(drug)) continue;
+      const r = m[2];
+      const cat = /^R/.test(r) ? 'R' : /^I/.test(r) ? 'I' : /DOSE|AUMENTANDO|SDD/.test(r) ? 'SDD' : 'S';
+      if (!cur[cat].includes(drug)) cur[cat].push(drug);
+    }
+  }
+  const title = `${date ? dL(date) : ''}${date ? ' – ' : ''}${tipo}${material ? ` (${material})` : ''}`;
+  if (!date) avisos.push(`${tipo}: data não identificada — o título saiu sem data.`);
+  if (!material && tipo === 'Hemocultura') avisos.push('Hemocultura: material (sangue periférico/cateter) não informado.');
+  const out = [title];
+  const ultraParts = [];
+  for (const o of orgs) {
+    const mechTxt = [], mechKeys = [];
+    for (const mt of o.mech) {
+      const rr = mt.match(/resistente\s+(?:[àa]s?|ao?s?)\s+([a-zà-ú/ -]+)/i);
+      if (rr) { const dr = rr[1].trim().toLowerCase(); if (!o.R.includes(dr)) o.R.unshift(dr); else { o.R.splice(o.R.indexOf(dr), 1); o.R.unshift(dr); } mechKeys.push('resistente ' + prepA(dr) + ' ' + dr); const restTxt = mt.replace(/^\s*isolad[oa]\s*/i, '').replace(rr[0], '').replace(/^[\s,;.]+|[\s,;.]+$/g, ''); if (restTxt) mechTxt.push(restTxt.charAt(0).toLowerCase() + restTxt.slice(1)); }
+      else mechTxt.push(mt.replace(/produtor[a]? de beta-?lactamase/i, 'β-lactamase').replace(/^(\p{Lu})/u, c => c.toLowerCase()));
+    }
+    const segs = [];
+    if (o.R.length) segs.push(`resistente ${prepA(o.R)} ${joinE(o.R)}`);
+    if (o.SDD.length) segs.push(`sensível dose-dependente ${prepA(o.SDD)} ${joinE(o.SDD)}`);
+    if (o.I.length) segs.push(`intermediário ${prepA(o.I)} ${joinE(o.I)}`);
+    if (o.S.length) segs.push(`sensível ${prepA(o.S)} ${joinE(o.S)}`);
+    for (const t of mechTxt) segs.push(t);
+    out.push(`${o.name}${o.count ? ` (${o.count})` : ''}${segs.length ? ': ' + segs.join('; ') : ''}.`);
+    let u = orgShort(o.name);
+    if (mechKeys.length) u += ' ' + mechKeys[0];
+    else if (o.R.length) u += ` resistente ${prepA(o.R.slice(0, 3))} ${joinE(o.R.slice(0, 3))}${o.R.length > 3 ? ' e outros' : ''}`;
+    else if (o.S.length) u += ' sensível';
+    ultraParts.push(u);
+    for (const t of mechTxt) { const k = t.match(/(possível\s+)?.*?\b(AmpC|ESBL|BLEE|KPC|NDM|OXA-?\d*|MBL|VIM|MRSA|VRE|MLSb)\b/i); if (k) ultraParts.push(`${k[1] ? 'possível ' : ''}${k[2]}`); }
+    if (!o.S.length && !o.R.length && !o.I.length && !o.SDD.length) avisos.push(`${o.name}: sem antibiograma reconhecido no texto — confira o laudo.`);
+  }
+  if (!orgs.length && !neg && /em andamento|em an[áa]lise|pendente|parcial|em incuba[çc][ãa]o|aguardando/i.test(T)) {
+    avisos.push(`${tipo}${date ? ' de ' + dL(date) : ''}: ainda sem resultado (em andamento) — não registrada.`);
+    return { text: '', ultra: '' };
+  }
+  if (!orgs.length) {
+    if (neg) { out.push(cap1(neg.replace(/\.?\s*$/, '.'))); ultraParts.push('negativa'); }
+    else avisos.push(`${tipo}: não identifiquei microrganismo nem resultado negativo — confira o laudo.`);
+  }
+  if (tpm) out.push(`Tempo de positividade: ${+tpm[1]}h${p2(tpm[2])}min.`);
+  if (met) out.push(`Método: ${cap1(squash(met[1]).toLowerCase().replace(/[.]\s*$/, ''))}.`);
+  const matShort = material.replace(/cateter venoso central(?: de longa perman[êe]ncia)?/, 'CVC');
+  const ultra = `${date ? dL(date) + ' – ' : ''}${tipo}${matShort ? ` (${matShort})` : ''}: ${ultraParts.join('; ')}.`;
+  out.push('Versão ultrarresumida:', ultra);
+  return { text: out.join('\n'), ultra };
+}
+
+/* ---------- anatomopatológico ---------- */
+function deShout(t) {
+  const W = t.match(/\p{L}{5,}/gu) || [];
+  if (W.length >= 2 && W.filter(w => w === w.toUpperCase()).length / W.length > 0.6)
+    t = t.toLowerCase().replace(/(^|[.!?]\s+)(\p{Ll})/gu, (m, a, b) => a + b.toUpperCase())
+      .replace(/\b(y?p?)t(\d|is|x)([a-d])?\s*n(\d|x)([a-c])?(\s*m(\d|x))?\b/gi, (x, pre) => x.replace(/^y?p?t/i, (pre || '').toLowerCase() + 'T').replace(/n(?=[\dx])/i, 'N').replace(/m(?=[\dx])/i, 'M'))
+      .replace(/\b(her2|ki-?67|ihq|cd\d+|ck\s?\d*|ttf-?1|p53|p16|hpv|pd-?l1|msi|mmr|ae1\/ae3|gist)\b/gi, m => m.toUpperCase().replace('KI-67', 'Ki-67').replace('KI67', 'Ki67'));
+  return t;
+}
+function parseAP(lines, hoje, avisos) {
+  let T = squash(lines.join(' '));
+  const pickDate = re => { const m = T.match(re); return m ? { m, o: mkDate(m[1], m[2], m[3], hoje) } : null; };
+  const dd = pickDate(/(?:data(?:\s+d[aeo]\s+(?:coleta|cirurgia|procedimento|recebimento))?|colet\w*(?:\s+em)?|recebid\w*\s+em|cirurgia\s+em)\s*:?\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/i)
+    || pickDate(/liberad\w*(?:\s+em)?\s*:?\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/i)
+    || pickDate(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+  const date = dd ? dd.o : null;
+  T = squash(T.replace(/(?:data(?:\s+d[aeo]\s+\w+)?|colet\w*(?:\s+em)?|recebid\w*\s+em|liberad\w*(?:\s+em)?|cirurgia\s+em)\s*:?\s*\d{1,2}\/\d{1,2}(?:\/\d{2,4})?(?:\s*(?:às|as|-)?\s*\d{1,2}[:h]\d{2})?/gi, ' '));
+  T = squash(T.replace(/^(laudo\s+)?(exame\s+)?(anatomopatol[óo]gico|histopatol[óo]gico)\s*:?\s*/i, ''));
+  let piece = '';
+  const mm = T.match(/\bmaterial\s*(?:enviado|recebido)?\s*:\s*([^:.;]+?)(?=\s+(?:macroscopia|microscopia|conclus|diagn|dados|data|$)|[.;]|$)/i);
+  const pm = T.match(/\b(produto de [^:.;]+|pe[çc]a (?:cir[úu]rgica )?(?:de )?[^:.;]+|bi[óo]psia (?:de |por )?[^:.;]+)\s*[:.]/i);
+  if (pm) piece = cap1(pm[1].trim());
+  else if (mm) piece = cap1(mm[1].trim().toLowerCase());
+  let body = T;
+  const cms = [...T.matchAll(/conclus[ãa]o\s*:?\s*/gi)];
+  const dms = [...T.matchAll(/diagn[óo]stico(?!\s+cl[íi]nico)(?:\s+anatomopatol[óo]gico|\s+histol[óo]gico|\s+final)?\s*:?\s*/gi)];
+  const cut = cms.length ? cms[cms.length - 1] : dms.length ? dms[dms.length - 1] : null;
+  if (cut) body = T.slice(cut.index + cut[0].length);
+  else if (pm) body = T.slice(pm.index + pm[0].length);
+  body = body.replace(/\b(dados cl[íi]nicos|material|macroscopia|microscopia|nota|observa[çc][ãa]o)\s*:.*$/i, '').trim();
+  body = deShout(body);
+  body = cap1(body.trim()).replace(/\s*\.?\s*$/, '.');
+  const title = `${date ? dL(date) + ' – ' : ''}${piece || 'Anatomopatológico'}`;
+  if (!date) avisos.push('AP: data não identificada — o título saiu sem data.');
+  if (!piece) avisos.push('AP: peça/material não identificado — confira o título.');
+  const bl = body;
+  const hist = (bl.match(/((?:adeno)?carcinoma[^,.;]*|linfoma[^,.;]*|sarcoma[^,.;]*|melanoma[^,.;]*|\bGIST\b[^,.;]*|tumor[^,.;]*|neoplasia(?! na amostra)[^,.;]*|adenoma[^,.;]*)/i) || [])[1];
+  const grade = bl.match(/\bgrau\s*(\d|iv|i{1,3})\b|\b(G[1-4])\b/i);
+  const tnm = bl.match(/\b(y?p?T(?:[0-4][a-d]?|is|x)\s*N(?:[0-3][a-c]?|x)(?:\s*M[01x])?)\b/);
+  const marg = bl.match(/margens?\s+(?:cir[úu]rgicas?\s+)?(?:livres?|comprometidas?|ex[íi]guas?|coincidentes?)[^,.;]*/i);
+  const ln = bl.match(/(\d+)\s*\/\s*(\d+)\s*linfonodos?\s*(positivos|comprometidos|acometidos|negativos|livres)?/i);
+  const roman = { i: 1, ii: 2, iii: 3, iv: 4 };
+  const parts = [];
+  if (hist) {
+    let h = hist.replace(/\s*\([^)]*\)/g, '').replace(/\s+(bem|moderadamente|pouco|in)\s*diferenciad\w*.*$/i, '').trim();
+    if (grade) h += ' G' + (grade[2] ? grade[2].slice(1) : (roman[grade[1].toLowerCase()] || grade[1]));
+    if (tnm) h += ' ' + tnm[1].replace(/\s+/g, '');
+    parts.push(h.charAt(0).toLowerCase() + h.slice(1));
+    if (marg) parts.push(marg[0].toLowerCase());
+    if (ln) parts.push(`${ln[1]}/${ln[2]} LN${/negativ|livre/i.test(ln[3] || '') ? '' : (ln[3] ? '+' : '')}`);
+  } else {
+    const sents = body.replace(/\.$/, '').split(/\.\s+/).map(x => x.trim()).filter(Boolean);
+    parts.push(sents.map(x => x.charAt(0).toLowerCase() + x.slice(1)).join('; '));
+  }
+  const pieceShort = (piece || 'AP').replace(/^produto de\s+/i, '').replace(/^pe[çc]a (?:cir[úu]rgica )?(?:de )?/i, '');
+  const ultra = `${date ? dL(date) + ' – ' : ''}${cap1(pieceShort)}: ${parts.join(', ')}.`;
+  avisos.push('AP: no modo local o resumo só reorganiza o laudo e extrai tipo, grau, TNM, margens e linfonodos — confira ou use a IA.');
+  const bodyG = body.replace(/\(\s*grau\s*(\d)\s*\)/gi, '(G$1)').replace(/\bgrau\s*(\d)\b/gi, 'G$1');
+  const frags = [];
+  { const src = bodyG.replace(/\.\s*$/, ''); let depth = 0, cur = ''; for (let i = 0; i < src.length; i++) { const ch = src[i]; if (ch === '(') depth++; if (ch === ')') depth--; const sep = (ch === ';') || (ch === ',' && !(/\d/.test(src[i - 1] || '') && /\d/.test(src[i + 1] || ''))); if (sep && depth === 0) { frags.push(cur.trim()); cur = ''; } else cur += ch; } if (cur.trim()) frags.push(cur.trim()); }
+  let bodyLines = [bodyG];
+  if (frags.length >= 3 && !/\.\s+\S/.test(bodyG.replace(/\.\s*$/, ''))) {
+    const isSize = f => /^(?:medindo\s+|com\s+|tumor\s+(?:de|com)\s+)?\d[\d.,]*\s*(?:x\s*\d[\d.,]*\s*)*(?:cm|mm)\b/i.test(f);
+    const isTNM = f => /^\(?y?p?T(?:[0-4][a-d]?|is|x)\s*N(?:[0-3][a-c]?|x)/.test(f);
+    const l1 = [frags[0]], l2 = [];
+    for (const f of frags.slice(1)) (isSize(f) || isTNM(f) ? l1 : l2).push(f);
+    if (l2.length) bodyLines = [cap1(l1.join(', ')) + '.', cap1(l2.join(', ')) + '.'];
+  }
+  return { text: [title, ...bodyLines, 'Versão ultrarresumida:', ultra].join('\n'), ultra };
+}
+
+/* ---------- divisão do texto ---------- */
+const CULT_START = /^\s*(?:#+\s*)?(hemocultura|urocultura|cultura\b|culturas?\s+de|swab|ponta de cateter)/i;
+const CULT_SUB = /^\s*(?:#+\s*)?(antibiograma|teste de sensibilidade|tsa\b|bacterioscopia|gram\b|baar)/i;
+const AP_START = /^\s*(?:#+\s*)?(laudo\s+anatomopatol|exame\s+anatomopatol|anatomopatol[óo]gico|laudo\s+histopatol|histopatol[óo]gico|bi[óo]psia|produto de |pe[çc]a cir[úu]rgica|imuno-?histoqu)/i;
+const LAB_LINE = /^\s*[-•*]?\s*(hemoglobina|hematocrito|hematócrito|leuc[óo]citos|plaquetas|ureia|uréia|creatinina|s[óo]dio|pot[áa]ssio|pcr|prote[íi]na c reativa|tgo|tgp|gama|fosfatase|bilirrubina|c[áa]lcio|magn[ée]sio|ttpa|rni|inr|gasometria|hb|leuco|plaq|cr|na|k)\b[^\n]*\d/i;
+function split(text, tipo) {
+  const lines = text.replace(/\r\n?/g, '\n').split('\n');
+  if (tipo && tipo !== 'auto') return [{ type: tipo, lines }];
+  const blocks = [];
+  let cur = { type: 'lab', lines: [] };
+  const push = () => { if (cur.lines.some(l => l.trim())) blocks.push(cur); };
+  for (const l of lines) {
+    if (CULT_START.test(l) || (CULT_SUB.test(l) && cur.type !== 'cult')) { push(); cur = { type: 'cult', lines: [l] }; continue; }
+    if (AP_START.test(l) && cur.type !== 'ap') { push(); cur = { type: 'ap', lines: [l] }; continue; }
+    if (cur.type !== 'lab' && LAB_LINE.test(l) && !/sens[ií]vel|resistente/i.test(l)) { push(); cur = { type: 'lab', lines: [l] }; continue; }
+    cur.lines.push(l);
+  }
+  push();
+  return blocks;
+}
+
+function process(text, opts) {
+  opts = opts || {};
+  const hoje = opts.hoje instanceof Date ? opts.hoje : new Date();
+  const avisos = [];
+  if (!text || !text.trim()) return { text: '', avisos: [], conf: [], ultra: [] };
+  const blocks = split(text, opts.tipo);
+  const labTxt = blocks.filter(b => b.type === 'lab').map(b => b.lines.join('\n')).join('\n');
+  const outs = [], ultra = [];
+  let conf = [];
+  if (labTxt.trim()) {
+    const lab = parseLabs(labTxt, hoje, avisos);
+    conf = lab.conf;
+    const lt = lab.lines.join('\n') + (lab.frase ? '\n\n' + lab.frase : '');
+    if (lt.trim()) outs.push(lt);
+  }
+  for (const b of blocks) {
+    if (b.type === 'cult') { const r = parseCulture(b.lines, hoje, avisos); if (r.text) { outs.push(r.text); ultra.push(r.ultra); } }
+    if (b.type === 'ap') { const r = parseAP(b.lines, hoje, avisos); outs.push(r.text); ultra.push(r.ultra); }
+  }
+  const esc = avisos.filter(a => /^Necessita esclarecimento/.test(a));
+  let text2 = outs.join('\n\n');
+  if (esc.length) text2 += '\n\n' + 'Necessita esclarecimento: ' + esc.map(a => a.replace(/^Necessita esclarecimento:\s*/, '')).join('; ') + '.';
+  if (!text2.trim()) avisos.push('Não reconheci exames no texto. Confira se colou o laudo inteiro ou use a IA.');
+  return { text: text2, avisos: [...new Set(avisos.filter(a => !/^Necessita esclarecimento/.test(a)))], conf, ultra, blocks: blocks.map(b => b.type) };
+}
+
+const EXM = { process, _t: { parseLabs, parseCulture, parseAP, split, refsOf, num } };
+if (typeof module === 'object' && module.exports) module.exports = EXM;
+root.EXM = EXM;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const src = $('src'), out = $('out'), cnt = $('cnt'), st = $('st'), cb = $('cb'), cp = $('cp'), cu = $('cu'), lim = $('limpar');
+const tipo = $('tipo'), det = $('det'), pl = $('pl'), seg = $('seg'), iaBtn = $('ia'), nivel = $('nivel'), iast = $('iast');
+const iarow = $('iarow'), prev = $('prev'), hint = $('hint'), foot = $('foot'), ptitle = $('ptitle');
+const drop = $('drop'), fileIn = $('file'), filesUl = $('files'), dropHint = $('dropHint'), sampleP = $('sample');
+const confBox = $('confBox'), confSum = $('confSum'), confBody = $('confBody');
+const AI_URL = 'https://claude.ai/artifact/82zeLxzHifxS4KpTxLUyQZ', GH_URL = '', HUB_URL = '../ferramentas/';
+if (HUB_URL && !/__HUB/.test(HUB_URL) && !document.documentElement.classList.contains('embed')) $('hubLink').hidden = false;
+const iaLink = $('iaLink'), ghRow = $('ghRow'), ghLink = $('ghLink');
+let SKILL = null;
+try { SKILL = JSON.parse($('skill').textContent); } catch (e) { SKILL = null; }
+const hoje = new Date();
+const SAMPLE = src.value;
+let local = { text: '', avisos: [], conf: [], ultra: [] }, ia = null, view = 'local', sample = null, imgMax = 0, ctrl = null, timer = 0, streaming = '', lastKey = '';
+let files = []; // {name, kind:'pdf'|'img', blob?, pages?, scanned?}
+try { const t = localStorage.getItem('exm-tipo'); if (t && tipo.querySelector(`option[value="${t}"]`)) tipo.value = t; const n = localStorage.getItem('exm-nivel'); if (n && nivel.querySelector(`option[value="${n}"]`)) nivel.value = n; } catch (e) {}
+
+/* resultado: **…** vira negrito (só nos alterados do laboratório) */
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+const sp = s => s.replace(/\t/g, '    ').replace(/ {2,}/g, m => '&nbsp;'.repeat(m.length));
+const toHTML = t => t.split('\n').map(l => sp(esc(l)).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')).join('<br>');
+const plain = t => t.replace(/\*\*(.+?)\*\*/g, '$1');
+const ultraOf = t => { const L = t.split('\n'), o = []; for (let i = 0; i < L.length; i++) if (/^\s*vers[ãa]o ultrarresumida:?\s*$/i.test(L[i])) { let j = i + 1; while (j < L.length && !L[j].trim()) j++; if (j < L.length) o.push(plain(L[j].trim())); } return o; };
+
+const cur = () => (view === 'ia' && ia) ? ia : local;
+const say = t => { st.textContent = t; };
+const TIPO_NOME = { lab: 'laboratório', cult: 'cultura', ap: 'anatomopatológico' };
+function render() {
+  const c = streaming && view === 'ia' ? { text: streaming, avisos: [] } : cur();
+  out.classList.toggle('streaming', !!streaming && view === 'ia');
+  const has = !!(c.text && c.text.trim());
+  out.innerHTML = has ? toHTML(c.text) : (streaming && view === 'ia' ? '<p class="empty">Lendo o laudo…</p>' : '<p class="empty">O resultado aparece aqui quando você colar o laudo ou arrastar o PDF.</p>');
+  const labN = has ? c.text.split('\n').filter(l => /^- /.test(l)).length : 0;
+  const ul = has ? ultraOf(c.text) : [];
+  cnt.textContent = has ? [labN ? (labN === 1 ? '1 linha de lab' : labN + ' linhas de lab') : '', ul.length ? (ul.length === 1 ? '1 cultura/AP' : ul.length + ' culturas/AP') : ''].filter(Boolean).join(' · ') : '';
+  ptitle.textContent = view === 'ia' && (ia || streaming) ? 'Resultado (IA)' : 'Resultado';
+  pl.textContent = '';
+  const avs = streaming && view === 'ia' ? [] : (c.avisos || []);
+  if (avs.length) for (const p of avs) { const li = document.createElement('li'); li.textContent = p; pl.appendChild(li); }
+  else { const li = document.createElement('li'); li.className = 'none'; li.textContent = streaming ? 'Aguardando a resposta…' : (has ? 'Nenhum aviso.' : '—'); pl.appendChild(li); }
+  cb.disabled = cp.disabled = !has || (!!streaming && view === 'ia');
+  cu.hidden = !ul.length; cu.disabled = !!streaming && view === 'ia';
+  for (const b of seg.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === view));
+  const conf = view === 'local' && !streaming ? (local.conf || []) : [];
+  confBox.hidden = !conf.length;
+  if (conf.length) {
+    const nb = conf.filter(x => x.alterado).length;
+    confSum.textContent = `Conferir valores lidos (${conf.length}${nb ? ', ' + nb + ' em negrito' : ''})`;
+    confBody.textContent = '';
+    for (const r of conf) {
+      const tr = document.createElement('tr'); if (r.alterado) tr.className = 'alt';
+      for (const v of [r.data, r.exame, r.valor, r.ref || '—', r.alterado ? 'sim: ' + r.alterado : 'não']) { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); }
+      confBody.appendChild(tr);
+    }
+  }
+  const bl = local.blocks || [];
+  const nCult = bl.filter(b => b === 'cult').length, nAp = bl.filter(b => b === 'ap').length;
+  det.textContent = tipo.value === 'auto' && src.value.trim() && bl.length ? 'detectado: ' + [bl.includes('lab') ? 'laboratório' : '', nCult ? (nCult === 1 ? '1 cultura' : nCult + ' culturas') : '', nAp ? (nAp === 1 ? '1 AP' : nAp + ' APs') : ''].filter(Boolean).join(' + ') : '';
+}
+function runLocal() {
+  try { local = EXM.process(src.value, { hoje, tipo: tipo.value }); }
+  catch (e) { local = { text: '', avisos: ['Erro no modo local: ' + (e && e.message || e)], conf: [], ultra: [] }; }
+  const imgs = files.filter(f => f.kind === 'img' || f.scanned);
+  if (imgs.length) local.avisos = [(sample ? 'Foto, print ou PDF escaneado: o modo local não lê imagem — use "Ler com IA".' : 'Foto, print ou PDF escaneado: esta versão não lê imagem. Use "Ler com IA no Claude" e arraste o arquivo lá.')].concat(local.avisos);
+  render();
+}
+function dropIA() { if (ctrl) ctrl.abort(); ia = null; streaming = ''; view = 'local'; seg.hidden = true; }
+const changed = () => { clearTimeout(timer); timer = setTimeout(() => { if (ia || ctrl) dropIA(); runLocal(); say(''); }, 120); };
+src.addEventListener('input', () => { sampleP.hidden = true; changed(); });
+tipo.addEventListener('change', () => { try { localStorage.setItem('exm-tipo', tipo.value); } catch (e) {} if (ia) dropIA(); runLocal(); });
+nivel.addEventListener('change', () => { try { localStorage.setItem('exm-nivel', nivel.value); } catch (e) {} });
+lim.addEventListener('click', () => { src.value = ''; files = []; drawFiles(); dropIA(); runLocal(); say(''); iast.textContent = ''; sampleP.hidden = true; src.focus(); });
+seg.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; view = b.dataset.v; render(); });
+
+/* PDF: pdf.js (cdnjs) no próprio navegador; linhas remontadas pela posição do texto */
+const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+let pdfReady = null;
+const loadScript = u => new Promise((ok, bad) => { const s = document.createElement('script'); s.src = u; s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = () => bad(new Error('não consegui carregar o leitor de PDF')); document.head.appendChild(s); });
+function loadPdf() {
+  if (!pdfReady) pdfReady = (async () => {
+    if (!window.pdfjsLib) await loadScript(PDFJS + 'pdf.min.js');
+    if (!window.pdfjsWorker) await loadScript(PDFJS + 'pdf.worker.min.js');
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js';
+    return window.pdfjsLib;
+  })().catch(e => { pdfReady = null; throw e; });
+  return pdfReady;
+}
+function linesOf(tc) {
+  const items = tc.items.filter(it => typeof it.str === 'string' && it.str.length).map(it => ({ s: it.str, x: it.transform[4], y: it.transform[5], w: it.width || 0, h: Math.abs(it.transform[3]) || it.height || 10 }));
+  items.sort((a, b) => b.y - a.y || a.x - b.x);
+  const lines = [];
+  for (const it of items) {
+    const L = lines[lines.length - 1];
+    if (L && Math.abs(L.y - it.y) <= Math.max(1.5, 0.45 * Math.min(L.h, it.h))) L.items.push(it);
+    else lines.push({ y: it.y, h: it.h, items: [it] });
+  }
+  return lines.map(l => {
+    l.items.sort((a, b) => a.x - b.x);
+    let s = '', end = null;
+    for (const it of l.items) {
+      if (end !== null) { const gap = it.x - end, cw = it.h * 0.5; if (gap > cw * 2.5) s += '   '; else if (gap > cw * 0.2 && !/\s$/.test(s) && !/^\s/.test(it.s)) s += ' '; }
+      s += it.s; end = it.x + it.w;
+    }
+    return s.replace(/\s+$/, '');
+  }).join('\n');
+}
+async function readPdf(file) {
+  const lib = await loadPdf();
+  const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false, disableFontFace: true }).promise;
+  const pages = [];
+  let chars = 0;
+  for (let p = 1; p <= doc.numPages; p++) {
+    const page = await doc.getPage(p);
+    const t = linesOf(await page.getTextContent());
+    chars += t.replace(/\s/g, '').length;
+    pages.push(t);
+  }
+  const scanned = chars < 40 * doc.numPages;
+  let blobs = [];
+  if (scanned && sample && imgMax) {
+    for (let p = 1; p <= Math.min(doc.numPages, imgMax); p++) {
+      const page = await doc.getPage(p);
+      const vp = page.getViewport({ scale: Math.min(2, 1800 / page.getViewport({ scale: 1 }).width) });
+      const cv = document.createElement('canvas'); cv.width = Math.ceil(vp.width); cv.height = Math.ceil(vp.height);
+      await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+      blobs.push(await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.85)));
+    }
+  }
+  await doc.destroy();
+  return { text: pages.join('\n\n').trim(), scanned, blobs: blobs.filter(Boolean), pages: pages.length };
+}
+async function shrink(file) {
+  try {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+    if (k === 1 && file.size < 3e6) { bmp.close && bmp.close(); return file; }
+    const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height); bmp.close && bmp.close();
+    return await new Promise(r => cv.toBlob(b => r(b || file), 'image/jpeg', 0.88));
+  } catch (e) { return file; }
+}
+function drawFiles() {
+  filesUl.textContent = '';
+  files.forEach((f, i) => {
+    const li = document.createElement('li');
+    const s = document.createElement('span'); s.textContent = f.name; li.appendChild(s);
+    const em = document.createElement('em'); em.textContent = f.kind === 'img' ? 'imagem' : f.scanned ? 'PDF escaneado' : (f.pages === 1 ? 'PDF, 1 página' : `PDF, ${f.pages} páginas`); li.appendChild(em);
+    const x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'Tirar ' + f.name);
+    x.addEventListener('click', () => { files.splice(i, 1); drawFiles(); if (ia) dropIA(); runLocal(); });
+    li.appendChild(x); filesUl.appendChild(li);
+  });
+}
+async function addFiles(list) {
+  const arr = [...list].filter(f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name) || /^image\//.test(f.type));
+  if (!arr.length) { iast.textContent = 'Arraste um PDF (ou, com a IA, uma foto ou print do laudo).'; return; }
+  let texts = [], autoIA = false;
+  for (const f of arr) {
+    if (/^image\//.test(f.type)) { files.push({ name: f.name || 'imagem colada', kind: 'img', blob: await shrink(f) }); autoIA = true; continue; }
+    iast.textContent = `Lendo ${f.name}…`;
+    try {
+      const r = await readPdf(f);
+      files.push({ name: f.name, kind: 'pdf', pages: r.pages, scanned: r.scanned, blobs: r.blobs });
+      if (r.text && !r.scanned) texts.push(r.text);
+      if (r.scanned) autoIA = true;
+    } catch (e) { iast.textContent = `Não consegui ler ${f.name}: ${e && e.message || e}. Abra o PDF, selecione tudo (Ctrl+A), copie e cole aqui.`; }
+  }
+  if (texts.length) {
+    const t = texts.join('\n\n');
+    const keep = src.value.trim() && src.value !== SAMPLE;
+    src.value = keep ? src.value.replace(/\s+$/, '') + '\n\n' + t : t;
+    sampleP.hidden = true;
+    iast.textContent = texts.length === 1 ? 'PDF lido. Confira o resultado ao lado.' : `${texts.length} PDFs lidos. Confira o resultado ao lado.`;
+  } else if (!/^Não consegui/.test(iast.textContent)) iast.textContent = '';
+  if (!keepSample() && src.value === SAMPLE) { src.value = ''; sampleP.hidden = true; }
+  drawFiles(); if (ia) dropIA(); runLocal();
+  if (autoIA && sample) runIA();
+  else if (autoIA && !sample) iast.textContent = 'Imagem ou PDF escaneado: esta versão só lê PDF com texto. Use "Ler com IA no Claude".';
+}
+const keepSample = () => src.value !== SAMPLE;
+drop.addEventListener('click', () => fileIn.click());
+drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileIn.click(); } });
+fileIn.addEventListener('change', () => { if (fileIn.files.length) addFiles(fileIn.files); fileIn.value = ''; });
+let depth = 0;
+document.addEventListener('dragenter', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { depth++; drop.classList.add('over'); } });
+document.addEventListener('dragleave', () => { depth = Math.max(0, depth - 1); if (!depth) drop.classList.remove('over'); });
+document.addEventListener('dragover', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+document.addEventListener('drop', e => { if (!e.dataTransfer || !e.dataTransfer.files.length) return; e.preventDefault(); depth = 0; drop.classList.remove('over'); addFiles(e.dataTransfer.files); });
+document.addEventListener('paste', e => { const fl = e.clipboardData && [...e.clipboardData.files].filter(f => /^image\/|pdf$/.test(f.type)); if (fl && fl.length) { e.preventDefault(); addFiles(fl); } });
+
+/* copiar */
+const flash = () => { prev.classList.remove('ok'); void prev.offsetWidth; prev.classList.add('ok'); };
+const viaSel = h => {
+  const d = document.createElement('div');
+  d.setAttribute('aria-hidden', 'true');
+  d.style.cssText = 'position:fixed;left:-9999px;top:0;color:#000;background:#fff;font:11pt Arial,sans-serif';
+  d.innerHTML = h; document.body.appendChild(d);
+  const s = getSelection(), r = document.createRange(); r.selectNodeContents(d); s.removeAllRanges(); s.addRange(r);
+  let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  s.removeAllRanges(); d.remove(); return ok;
+};
+async function copyRich() {
+  const t = cur().text; if (!t || (streaming && view === 'ia')) return;
+  const h = toHTML(t); let ok = false;
+  try {
+    if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+      await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob(['<meta charset="utf-8">' + h], { type: 'text/html' }), 'text/plain': new Blob([plain(t)], { type: 'text/plain' }) })]);
+      ok = true;
+    }
+  } catch (e) { ok = false; }
+  if (!ok) ok = viaSel(h);
+  if (ok) { say('Copiado com negrito. É só colar no Tasy (Ctrl+V).'); flash(); return; }
+  const s = getSelection(), r = document.createRange(); r.selectNodeContents(out); s.removeAllRanges(); s.addRange(r);
+  say('Não consegui copiar sozinho. Deixei o resultado selecionado: use Ctrl+C.');
+}
+async function copyText(t, msg) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(t); ok = true; }
+  catch (e) { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;left:-9999px'; document.body.appendChild(a); a.select(); try { ok = document.execCommand('copy'); } catch (e2) { ok = false; } a.remove(); }
+  say(ok ? msg : 'Não consegui copiar. Selecione o texto e use Ctrl+C.');
+  if (ok) flash();
+}
+cb.addEventListener('click', copyRich);
+cp.addEventListener('click', () => { const t = cur().text; if (t) copyText(plain(t), 'Copiado sem negrito (texto puro).'); });
+cu.addEventListener('click', () => { const u = ultraOf(cur().text || ''); if (u.length) copyText(u.join('\n'), u.length === 1 ? 'Linha ultrarresumida copiada.' : 'Linhas ultrarresumidas copiadas.'); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); copyRich(); } });
+
+/* IA: as duas skills inteiras, quando a página roda no Claude */
+const p2 = n => String(n).padStart(2, '0');
+const strip = t => String(t || '').replace(/^---[\s\S]*?\n---\s*\n/, '');
+const TIPO_TXT = { auto: 'detectar pelo conteúdo (pode vir laboratório, cultura e AP juntos)', lab: 'laboratório (skill exames-marcos)', cult: 'cultura (skill culturas-e-anatomopatologicos)', ap: 'anatomopatológico (skill culturas-e-anatomopatologicos)' };
+function buildPrompt(text, nImg) {
+  return [
+    'Registre o laudo do fim desta mensagem para o prontuário (Tasy), aplicando as duas skills abaixo:',
+    '- exames laboratoriais (hemograma, bioquímica, coagulação, gasometria, urina 1 e outros) → skill exames-marcos;',
+    '- culturas com antibiograma e anatomopatológicos → skill culturas-e-anatomopatologicos.',
+    'Se vierem os dois tipos, faça os dois: primeiro as linhas do laboratório (com a frase de não incluídos e a nota de esclarecimento, se houver), depois um bloco por cultura ou AP.',
+    '',
+    'REGRAS DESTA PÁGINA (prevalecem sobre as seções de formato e entrega das skills):',
+    '- A página mostra o resultado e tem os botões de copiar. Responda somente neste formato, sem nenhum texto antes ou depois:',
+    '<<<SAIDA>>>',
+    '(o resultado em texto puro)',
+    '<<<AVISOS>>>',
+    '(dúvidas e avisos para o usuário, um por linha começando com "- "; deixe vazio se não houver)',
+    '<<<FIM>>>',
+    '- Laboratório: marque o negrito dos alterados com **…** em volta do nome e do valor, como manda a skill (ex.: **K 3,4**); a página converte em negrito. Fora isso, nenhum ** nem outro markdown, e nada de bloco de código.',
+    '- Culturas e AP: texto puro, sem negrito nem marcadores, um bloco por exame, separados por uma linha em branco; cada bloco termina com a linha "Versão ultrarresumida:" seguida da linha resumida.',
+    '- Nada de [a confirmar] nem outro marcador dentro da SAIDA (isto prevalece sobre as skills): sem data, a linha ou o título sai sem a data; sem material ou peça, o título sai sem esse dado; e cada falta vai para os AVISOS.',
+    '- Valor ilegível ou cortado não entra; vai na nota "Necessita esclarecimento: …" depois das linhas, como manda a skill (essa nota fica na SAIDA).',
+    '- Para cada relação N/L, use a ferramenta calcular_nl (devolve o inteiro, com ,5 arredondado para cima).',
+    '- Sem interpretação clínica, diagnóstico ou comentário.',
+    `- Tipo escolhido na página: ${TIPO_TXT[tipo.value] || TIPO_TXT.auto}.`,
+    `- Data de hoje: ${p2(hoje.getDate())}/${p2(hoje.getMonth() + 1)}/${hoje.getFullYear()} (para "hoje", "ontem" e datas sem ano).`,
+    nImg ? `- ${nImg === 1 ? 'A imagem anexada é' : 'As ' + nImg + ' imagens anexadas são'} o laudo (foto, print ou PDF escaneado). Leia só o que estiver legível; o que estiver cortado ou borrado vai para "Necessita esclarecimento".` : '',
+    '',
+    '=== SKILL exames-marcos ===', strip(SKILL && SKILL.exames), '=== FIM DA SKILL ===', '',
+    '=== SKILL culturas-e-anatomopatologicos ===', strip(SKILL && SKILL.culturas), '=== FIM DA SKILL ===', '',
+    '=== LAUDO ===', text || (nImg ? '(laudo nas imagens anexadas)' : '(vazio)'), '=== FIM DO LAUDO ==='
+  ].filter(x => x !== '').join('\n').replace(/\n=== SKILL/g, '\n\n=== SKILL').replace(/\n=== LAUDO/, '\n\n=== LAUDO');
+}
+const nlTool = {
+  name: 'calcular_nl',
+  description: 'Calcula a relação neutrófilos/linfócitos (N/L) arredondada para número inteiro, com ,5 para cima. Passe neutrófilos e linfócitos na mesma base (os dois absolutos ou os dois em %).',
+  inputSchema: { type: 'object', properties: { neutrofilos: { type: 'number', description: 'Neutrófilos totais (ou bastonetes + segmentados), absoluto ou %' }, linfocitos: { type: 'number', description: 'Linfócitos, na mesma base' } }, required: ['neutrofilos', 'linfocitos'] },
+  execute: ({ neutrofilos, linfocitos }) => {
+    const n = Number(neutrofilos), l = Number(linfocitos);
+    if (!(l > 0) || !(n >= 0)) throw new Error('valores inválidos');
+    return { nl: String(Math.floor(n / l + 0.5 + 1e-9)) };
+  }
+};
+function parseIA(t) {
+  const a = t.indexOf('<<<SAIDA>>>'), b = t.indexOf('<<<AVISOS>>>'), c = t.indexOf('<<<FIM>>>');
+  let text = a >= 0 ? t.slice(a + 11, b >= 0 ? b : (c >= 0 ? c : undefined)) : (b >= 0 ? t.slice(0, b) : t);
+  const avs = b >= 0 ? t.slice(b + 12, c >= 0 ? c : undefined) : '';
+  text = text.replace(/\r/g, '').replace(/^\s*```[a-z]*\n?/i, '').replace(/\n?```\s*$/, '').replace(/^\s*\n/, '').replace(/[ \t]+$/gm, '').replace(/\s+$/, '');
+  const avisos = avs.split('\n').map(x => x.replace(/^\s*[-•*]\s*/, '').trim()).filter(Boolean);
+  const PH = /\[\s*a confirmar\s*\]|\[\s*\?+\s*\]|\?{3,}/gi;
+  if (PH.test(text)) { text = text.replace(/^(\s*-\s*)\[\s*a confirmar\s*\]\s*:\s*/gim, '$1').replace(PH, '').replace(/[ \t]+$/gm, ''); avisos.push('A IA deixou marcador de pendência no resultado; removi — confira a linha.'); }
+  return { text, avisos };
+}
+function iaIdle() { iaBtn.textContent = 'Ler com IA'; iaBtn.classList.add('pri'); iaBtn.classList.remove('sec'); ctrl = null; }
+async function runIA() {
+  if (ctrl) { ctrl.abort(); return; }
+  const text = src.value === SAMPLE && files.length ? '' : src.value.trim();
+  const imgs = [];
+  for (const f of files) { if (f.kind === 'img' && f.blob) imgs.push(f.blob); if (f.scanned && f.blobs) imgs.push(...f.blobs); }
+  if (!text && !imgs.length) { iast.textContent = 'Cole o laudo ou arraste o PDF primeiro.'; return; }
+  if (imgs.length && !imgMax) { iast.textContent = 'A IA desta página não está recebendo imagens agora. Cole o texto do laudo.'; if (!text) return; imgs.length = 0; }
+  if (imgs.length > imgMax) { imgs.length = imgMax; }
+  const key = nivel.value + '|' + tipo.value + '|' + text + '|' + imgs.map(b => b.size).join(',');
+  const fresh = key === lastKey; lastKey = key;
+  ctrl = new AbortController();
+  const my = ctrl;
+  iaBtn.textContent = 'Cancelar'; iaBtn.classList.remove('pri'); iaBtn.classList.add('sec');
+  iast.textContent = imgs.length ? 'Lendo a imagem do laudo…' : 'Aplicando as skills…';
+  streaming = ' '; view = 'ia'; seg.hidden = false; render();
+  const t0 = Date.now();
+  try {
+    const opts = { modelTier: nivel.value, signal: my.signal, tools: [nlTool], onText: ({ text: whole }) => { if (my !== ctrl) return; const p = parseIA(whole || ''); streaming = p.text || ' '; iast.textContent = /Thinking/i.test(whole || '') && !p.text.trim() ? 'Pensando…' : 'Escrevendo…'; render(); } };
+    if (imgs.length) opts.images = imgs;
+    if (fresh) opts.cache = false;
+    const res = await sample(buildPrompt(text, imgs.length), opts);
+    if (my !== ctrl) return;
+    const p = parseIA(res && res.text || '');
+    if (!p.text) throw { code: 'empty', message: 'resposta vazia' };
+    if (res.truncated) p.avisos.push('A resposta da IA veio cortada: confira o fim.');
+    ia = p; streaming = ''; view = 'ia';
+    iast.textContent = `Pronto em ${Math.round((Date.now() - t0) / 1000)} s. Confira antes de colar.`;
+  } catch (e) {
+    streaming = '';
+    if (my.signal.aborted) { iast.textContent = 'Cancelado.'; if (!ia) { view = 'local'; seg.hidden = true; } }
+    else if (e && e.code === 'not_granted') { iast.textContent = 'Sem permissão para usar o Claude nesta página.'; iarow.hidden = true; sample = null; view = 'local'; seg.hidden = true; }
+    else if (e && e.code === 'rate_limited') { iast.textContent = 'Limite de uso atingido. Tente de novo em instantes; o resultado local continua aqui.'; if (!ia) { view = 'local'; seg.hidden = true; } }
+    else { iast.textContent = 'Não consegui ler com IA' + (e && e.message ? ` (${e.message})` : '') + '. O resultado local continua aqui.'; if (!ia) { view = 'local'; seg.hidden = true; } }
+  } finally { if (my === ctrl || my.signal.aborted) iaIdle(); render(); }
+}
+iaBtn.addEventListener('click', runIA);
+if (SKILL && window.claude && typeof window.claude.use === 'function') {
+  window.claude.use('sample').then(async s => {
+    if (!s) return;
+    sample = s; iarow.hidden = false;
+    try { const l = await s.limits(); const im = l && l.images; imgMax = typeof im === 'number' ? im : (im && typeof im === 'object' ? (im.max || im.maxImages || im.count || 6) : (im ? 6 : 0)); } catch (e) { imgMax = 0; }
+    dropHint.textContent = imgMax ? 'PDF do laboratório (lido aqui), foto ou print do laudo (lidos pela IA). Também dá para colar um print com Ctrl+V.' : 'PDF do laboratório, lido neste navegador.';
+    hint.textContent = 'Local (na hora): lê o texto e o PDF sem enviar nada. IA (botão): aplica as duas skills inteiras — use para foto, print, PDF escaneado ou laudo fora do padrão.';
+    foot.textContent = 'Modo local: o texto e o PDF não saem deste navegador e não são salvos. Modo IA: o texto (e as imagens) vão para o Claude da sua conta, como numa conversa. Atalho: Ctrl+Enter copia com negrito.';
+    runLocal();
+  }).catch(() => {});
+}
+if (SKILL && /^https:\/\//.test(GH_URL)) { ghLink.href = GH_URL; ghLink.textContent = GH_URL.replace(/^https:\/\//, '').replace(/\/$/, ''); ghRow.hidden = false; }
+if (!SKILL && /^https:\/\//.test(AI_URL)) {
+  iaLink.href = AI_URL; iaLink.hidden = false;
+  hint.textContent = 'Versão local: lê o texto e o PDF na hora, sem enviar nada. Para foto, print, PDF escaneado ou laudo fora do padrão, o botão abre a versão com IA no Claude com o texto já copiado.';
+  iaLink.addEventListener('click', () => {
+    const t = src.value.trim();
+    if (!t || t === SAMPLE.trim()) { iast.textContent = 'Abrindo a versão com IA no Claude: arraste o PDF, a foto ou o print lá.'; return; }
+    const done = ok => { iast.textContent = ok ? 'Texto copiado. No Claude, cole na caixa (Ctrl+V) e toque em Ler com IA.' : 'Abrindo a versão com IA: copie o texto daqui e cole lá.'; };
+    try { navigator.clipboard.writeText(t).then(() => done(true), () => done(false)); } catch (e) { done(false); }
+  });
+}
+
+if (!SKILL && window.parent !== window) document.addEventListener('keydown', e => { if (e.altKey && !e.ctrlKey && !e.metaKey && /^[1-9]$/.test(e.key)) { e.preventDefault(); try { window.parent.postMessage({ hubTab: +e.key }, location.origin); } catch (x) {} } });
+window.addEventListener('message', e => { if (e.origin !== location.origin || !e.data || !e.data.hubFiles) return; addFiles(e.data.hubFiles); });
+if (!SKILL && window.parent !== window) try { window.parent.postMessage({ hubReady: 'exames' }, location.origin); } catch (x) {}
+runLocal();
+}
+</script>
+</body>
+</html>

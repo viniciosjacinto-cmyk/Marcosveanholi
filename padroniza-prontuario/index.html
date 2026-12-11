@@ -25,16 +25,25 @@ button,select{font:600 15px/1 Inter,system-ui,sans-serif;min-height:44px;border-
 button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<script>if (/[?&]embed=1(&|$)/.test(location.search)) document.documentElement.classList.add('embed');</script>
 </head>
 <body>
 <style>
 .wrap{max-width:1280px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,16px) 28px}
 .top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:0 0 6px;--claude-color:var(--ink);--claude-background:transparent;--claude-font-family:Inter,system-ui,sans-serif}
 .top h1{font:700 clamp(30px,4vw,42px)/1.05 "Space Grotesk",Inter,system-ui,sans-serif;letter-spacing:-.02em;margin:0;flex:1 1 auto;text-wrap:balance}
+.hublink{font-size:14px;font-weight:600;color:var(--ink);text-underline-offset:3px;display:inline-flex;align-items:center;min-height:44px}
+.hublink[hidden]{display:none}
+.hublink:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
+.embed .top,.embed .lede,.embed .foot2{display:none}
+.embed .wrap{padding:12px max(2vw,12px) 10px}
+.embed .main{height:calc(100svh - 60px);min-height:520px}
+.embed .foot{margin-top:8px}
+@media(max-width:700px){.embed .main{height:auto;min-height:0}}
 .lede{margin:0 0 18px;max-width:72ch;color:var(--muted)}
 </style>
 <div class="wrap">
-<header class="top"><h1>Padroniza prontuário</h1></header>
+<header class="top"><h1>Padroniza prontuário</h1><a class="hublink" id="hubLink" href="../ferramentas/" hidden>Todas as ferramentas</a></header>
 <p class="lede">Cole o prontuário bagunçado (Keep, Tasy, ditado) e a nota sai no padrão da Cirurgia Geral: seções na ordem do esqueleto, labs no PROMPT LABS, conduta em 1ª pessoa e títulos em negrito para colar no Tasy.</p>
 
 <style>
@@ -1990,7 +1999,8 @@ const iarow = $('iarow'), prev = $('prev'), hint = $('hint'), foot = $('foot'), 
 const dia = $('dia'), leito = $('leito'), manter = $('manter'), tabBase = $('tab-base'), tabDia = $('tab-dia'), panBase = $('pan-base'), panDia = $('pan-dia'), diaDot = $('diaDot'), vseg = $('vseg');
 const hasDia = () => !!dia.value.trim();
 let want = 'full';
-const AI_URL = 'https://claude.ai/artifact/X2Xkopkz4TfqWzqgFSkaVw', GH_URL = 'https://viniciosjacinto-cmyk.github.io/Marcosveanholi/padroniza-prontuario/';
+const AI_URL = 'https://claude.ai/artifact/X2Xkopkz4TfqWzqgFSkaVw', GH_URL = 'https://viniciosjacinto-cmyk.github.io/Marcosveanholi/padroniza-prontuario/', HUB_URL = '../ferramentas/';
+if (HUB_URL && !/__HUB/.test(HUB_URL) && !document.documentElement.classList.contains('embed')) $('hubLink').hidden = false;
 const iaLink = $('iaLink'), ghRow = $('ghRow'), ghLink = $('ghLink');
 let SKILL = null;
 try { SKILL = JSON.parse($('skill').textContent); } catch (e) { SKILL = null; }
@@ -2244,6 +2254,8 @@ if (!SKILL && /^https:\/\//.test(AI_URL)) {
     try { navigator.clipboard.writeText(t).then(() => done(true), () => done(false)); } catch (e) { done(false); }
   });
 }
+
+if (!SKILL && window.parent !== window) document.addEventListener('keydown', e => { if (e.altKey && !e.ctrlKey && !e.metaKey && /^[1-9]$/.test(e.key)) { e.preventDefault(); try { window.parent.postMessage({ hubTab: +e.key }, location.origin); } catch (x) {} } });
 runLocal();
 }
 </script>
