@@ -3,55 +3,113 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ferramentas CG — prontuário, exames e interconsulta</title>
-<meta name="description" content="Ferramentas da Cirurgia Geral (UNIFESP/HSP) numa página só: padronizar prontuário, registrar exames, culturas e AP, redigir interconsulta.">
+<title>Cirurgia Geral — ferramentas da residência</title>
+<meta name="description" content="Ferramentas da residência de Cirurgia Geral (EPM/UNIFESP, HSP) numa página só: padronizar prontuário, registrar exames, culturas e AP, redigir interconsulta.">
+<meta name="theme-color" content="#2e573a">
+<link rel="icon" type="image/png" href="img/favicon-64.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Ubuntu:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE  work tool, calm and clinical; nothing decorative
-   IDEA   one bench with three instruments: the tabs switch tools instantly and each keeps what was pasted in it
-   PICTURE the thin top bar with the three tabs, the active tool filling the rest of the screen
-   COLOUR white ground, black ink, mint for the active tab; night: black with mint ink
-   TYPE   Space Grotesk 700 for the name, Inter for the tabs
-   LAYOUT one bar on top (name, tabs, link to the AI version), the tool below at full height */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#000000);--ink:light-dark(#0a0a0a,#f1f4f2);--field:light-dark(#b8f5d0,#0b1a12);--rule:light-dark(#0a0a0a,#2c3d33);--muted:light-dark(#36443b,#a3b4aa);--btn:light-dark(#0a0a0a,#b8f5d0)}
+/* VOICE  the department's own workbench: institutional, sober, quick
+   IDEA   a binder of the service: the green band carries the department and university marks, and the tools hang from it like folder tabs; the open tab merges into the sheet below
+   COLOUR UNIFESP/EPM green #2e573a for the band, white marks and white tab labels, the open tab in the page colour; night: deep green-black under the same band
+   TYPE   Cinzel 700 for "Cirurgia Geral" (echoes the UNIFESP wordmark), Ubuntu for everything else (the Dcir subtitle face)
+   LAYOUT band on top (marks and name, tabs on the bottom edge, links right), the open tool fills the rest; phone: name row, then the tabs */
+:root{color-scheme:light dark;--brand:light-dark(#2e573a,#224430);--bg:light-dark(#ffffff,#0c150f);--ink:light-dark(#16261b,#e6efe8);--muted:light-dark(#4b5d51,#a5b7aa)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%}
-body{background:var(--bg);color:var(--ink);font:16px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;height:100svh;overflow:hidden}
-.bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;padding:8px max(2vw,12px) 0;border-bottom:1px solid var(--rule)}
-.bar h1{margin:0 6px 6px 0;font:700 22px/1 "Space Grotesk",Inter,system-ui,sans-serif;letter-spacing:-.01em;white-space:nowrap}
-.tabs{display:flex;gap:2px;flex:1 1 auto;overflow-x:auto;scrollbar-width:none}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 Ubuntu,system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;height:100svh;overflow:hidden}
+.bar{flex:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:end;column-gap:26px;padding:8px max(2vw,14px) 0;background:var(--brand);color:#fff}
+.id{display:flex;align-items:center;gap:14px;padding-bottom:9px;align-self:center}
+.id img{display:block;height:44px;width:auto}
+.nome{border-left:1px solid rgba(255,255,255,.45);padding-left:14px}
+.nome h1{margin:0;font:700 21px/1.05 Cinzel,Georgia,serif;letter-spacing:.04em;white-space:nowrap}
+.nome p{margin:3px 0 0;font-size:13px;opacity:.88;white-space:nowrap}
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
-.tabs button{font:600 15px/1 Inter,system-ui,sans-serif;min-height:44px;padding:0 14px;border:0;border-bottom:3px solid transparent;border-radius:8px 8px 0 0;background:transparent;color:var(--ink);cursor:pointer;white-space:nowrap}
-.tabs button[aria-selected=true]{border-bottom-color:var(--btn);background:var(--field)}
-.tabs button:focus-visible,.ai:focus-visible{outline:3px solid var(--btn);outline-offset:-3px}
-.tabs kbd{font:500 11px/1 Inter,system-ui,sans-serif;color:var(--muted);margin-left:6px}
+.tabs button{font:500 15px/1 Ubuntu,system-ui,sans-serif;min-height:46px;padding:0 16px;border:0;border-radius:11px 11px 0 0;background:transparent;color:#fff;cursor:pointer;white-space:nowrap}
+.tabs button:hover{background:rgba(255,255,255,.12)}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+.tabs kbd{font:400 11px/1 Ubuntu,system-ui,sans-serif;opacity:.7;margin-left:7px}
 .short{display:none}
-.ai{font-size:14px;font-weight:600;color:var(--ink);text-underline-offset:3px;min-height:44px;display:inline-flex;align-items:center;margin-bottom:3px;white-space:nowrap}
+.end{display:flex;align-items:center;gap:16px;padding-bottom:9px;align-self:center}
+.end a{color:#fff;font-size:14px;font-weight:500;text-underline-offset:3px;min-height:44px;display:inline-flex;align-items:center;white-space:nowrap}
+.sobre{font:500 14px/1 Ubuntu,system-ui,sans-serif;min-height:38px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.75);background:transparent;color:#fff;cursor:pointer}
+.sobre:hover{background:rgba(255,255,255,.12)}
+.end .unifesp{display:block;height:36px;width:auto;opacity:.95}
+.bar :focus-visible{outline:3px solid #fff;outline-offset:-3px}
+.tabs button[aria-selected=true]:focus-visible{outline-color:var(--brand)}
 main{flex:1;min-height:0;position:relative}
 .panel{position:absolute;inset:0}
 .panel[hidden]{display:none}
 iframe{display:block;width:100%;height:100%;border:0;background:var(--bg)}
-@media(max-width:760px){.long,.tabs kbd{display:none}.short{display:inline}.bar h1{font-size:19px}.ai{display:none}.tabs button{padding:0 12px}}
+dialog{border:0;border-radius:16px;padding:0;width:min(560px,92vw);max-height:90svh;color:var(--ink);background:var(--bg);box-shadow:0 24px 70px rgba(0,0,0,.4)}
+dialog::backdrop{background:rgba(12,21,15,.6)}
+.sobre-top{background:var(--brand);display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 22px}
+.sobre-top img{display:block;height:72px;width:auto}
+.sobre-top img + img{height:44px}
+.sobre-body{padding:18px 22px 20px}
+.sobre-body h2{margin:0 0 8px;font:700 21px/1.25 Cinzel,Georgia,serif;letter-spacing:.02em}
+.sobre-body p{margin:0 0 10px;font-size:15px;line-height:1.55;max-width:62ch}
+.sobre-body dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:4px 0 14px;font-size:15px}
+.sobre-body dt{white-space:nowrap}
+.sobre-body dd{margin:0}
+kbd.k{font:500 13px/1 Ubuntu,system-ui,sans-serif;border:1px solid var(--muted);border-bottom-width:2px;border-radius:6px;padding:3px 6px}
+.nota{color:var(--muted);font-size:13px!important}
+.fechar{font:500 15px/1 Ubuntu,system-ui,sans-serif;min-height:44px;padding:0 20px;border:0;border-radius:10px;background:var(--brand);color:#fff;cursor:pointer}
+.fechar:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+@media(max-width:860px){.end a,.end .unifesp,.tabs kbd{display:none}}
+@media(max-width:640px){
+.bar{grid-template-columns:minmax(0,1fr) auto;column-gap:12px;padding-top:6px}
+.id{gap:10px;padding-bottom:6px}.id img{height:38px}.nome{padding-left:10px}.nome h1{font-size:18px}.nome p{font-size:12px}
+.end{padding-bottom:6px}
+.tabs{grid-column:1/-1;order:3}
+.tabs button{padding:0 13px;min-height:44px}
+.long{display:none}.short{display:inline}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <header class="bar">
-<h1>Ferramentas CG</h1>
+<div class="id">
+<img src="img/dcir-branco-curto.png" width="93" height="44" alt="Departamento de Cirurgia, Escola Paulista de Medicina">
+<div class="nome"><h1>Cirurgia Geral</h1><p>Ferramentas da residência</p></div>
+</div>
 <div class="tabs" role="tablist" aria-label="Ferramentas">
 <button type="button" role="tab" id="t-prontuario" aria-controls="p-prontuario" aria-selected="true">Prontuário<kbd>Alt+1</kbd></button>
 <button type="button" role="tab" id="t-exames" aria-controls="p-exames" aria-selected="false" tabindex="-1"><span class="long">Exames, culturas e AP</span><span class="short">Exames</span><kbd>Alt+2</kbd></button>
 <button type="button" role="tab" id="t-interconsulta" aria-controls="p-interconsulta" aria-selected="false" tabindex="-1">Interconsulta<kbd>Alt+3</kbd></button>
 </div>
-<a class="ai" id="ai" href="#" target="_blank" rel="noopener">Versão com IA no Claude</a>
+<div class="end">
+<a id="ai" href="#" target="_blank" rel="noopener">Versão com IA no Claude</a>
+<button type="button" class="sobre" id="sobreBtn" aria-haspopup="dialog" aria-controls="sobre">Sobre</button>
+<img class="unifesp" src="img/unifesp-branco.png" width="84" height="36" alt="UNIFESP">
+</div>
 </header>
 <main>
 <section class="panel" id="p-prontuario" role="tabpanel" aria-labelledby="t-prontuario"></section>
 <section class="panel" id="p-exames" role="tabpanel" aria-labelledby="t-exames" hidden></section>
 <section class="panel" id="p-interconsulta" role="tabpanel" aria-labelledby="t-interconsulta" hidden></section>
 </main>
+<dialog id="sobre" aria-labelledby="sobreT">
+<div class="sobre-top"><img src="img/dcir-branco.png" alt="Departamento de Cirurgia, Escola Paulista de Medicina"><img src="img/unifesp-branco.png" alt="UNIFESP"></div>
+<div class="sobre-body">
+<h2 id="sobreT">Ferramentas da residência</h2>
+<p>Para o dia a dia no HSP, no padrão da Cirurgia Geral: padronizar a nota, registrar exames, culturas e anatomopatológicos, e redigir a interconsulta.</p>
+<p>Tudo roda neste navegador. O texto e os PDFs não são enviados nem salvos.</p>
+<dl>
+<dt><kbd class="k">Alt</kbd>+<kbd class="k">1</kbd> <kbd class="k">2</kbd> <kbd class="k">3</kbd></dt><dd>trocam de ferramenta, mesmo com o cursor dentro dela</dd>
+<dt><kbd class="k">Ctrl</kbd>+<kbd class="k">Enter</kbd></dt><dd>copia o resultado da ferramenta aberta</dd>
+<dt>PDF na faixa verde</dt><dd>vai direto para Exames</dd>
+</dl>
+<p>Cada ferramenta tem a versão com IA no Claude, que também lê foto e print do laudo e redige a partir de texto livre.</p>
+<p class="nota">Página de apoio feita por residentes. Não é um site oficial da UNIFESP.</p>
+<form method="dialog"><button class="fechar" type="submit">Fechar</button></form>
+</div>
+</dialog>
 <script>
 {
 const TOOLS = [
@@ -84,8 +142,7 @@ function show(i, focusTab) {
   });
   const f = frameOf(i);
   ai.href = TOOLS[i].ai;
-  ai.textContent = 'Versão com IA no Claude';
-  document.title = TOOLS[i].title + ' — Ferramentas CG';
+  document.title = TOOLS[i].title + ' — Cirurgia Geral';
   try { history.replaceState(null, '', '#' + TOOLS[i].id); } catch (e) {}
   try { localStorage.setItem('cg-hub-tab', TOOLS[i].id); } catch (e) {}
   if (focusTab) tabs[i].focus();
@@ -101,13 +158,16 @@ tabs.forEach((b, i) => {
     if (j >= 0) { e.preventDefault(); show(j, true); }
   });
 });
+const dlg = document.getElementById('sobre');
+document.getElementById('sobreBtn').addEventListener('click', () => { if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', ''); });
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 document.addEventListener('keydown', e => { if (e.altKey && !e.ctrlKey && !e.metaKey && /^[1-9]$/.test(e.key)) { e.preventDefault(); show(+e.key - 1); } });
 window.addEventListener('message', e => {
   if (e.origin !== location.origin || !e.data) return;
   if (e.data.hubTab) show(e.data.hubTab - 1);
   if (e.data.hubReady === 'exames' && pendingFiles) { e.source.postMessage({ hubFiles: pendingFiles }, location.origin); pendingFiles = null; }
 });
-/* PDF ou imagem solto na barra: vai para a aba de exames */
+/* PDF ou imagem solto na faixa: vai para a aba de exames */
 document.addEventListener('dragover', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
 document.addEventListener('drop', e => {
   if (!e.dataTransfer || !e.dataTransfer.files.length) return;
