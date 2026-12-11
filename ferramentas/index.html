@@ -60,8 +60,11 @@ kbd.k{font:500 13px/1 Ubuntu,system-ui,sans-serif;border:1px solid var(--muted);
 .nota{color:var(--muted);font-size:13px!important}
 .fechar{font:500 15px/1 Ubuntu,system-ui,sans-serif;min-height:44px;padding:0 20px;border:0;border-radius:10px;background:var(--brand);color:#fff;cursor:pointer}
 .fechar:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
-@media(max-width:860px){.end a,.end .unifesp,.tabs kbd{display:none}}
-@media(max-width:640px){
+@media(max-width:1320px){.tabs kbd{display:none}}
+@media(max-width:1160px){.end .unifesp{display:none}}
+@media(max-width:1040px){.end a{display:none}}
+@media(max-width:920px){.long{display:none}.short{display:inline}}
+@media(max-width:800px){
 .bar{grid-template-columns:minmax(0,1fr) auto;column-gap:12px;padding-top:6px}
 .id{gap:10px;padding-bottom:6px}.id img{height:38px}.nome{padding-left:10px}.nome h1{font-size:18px}.nome p{font-size:12px}
 .end{padding-bottom:6px}
