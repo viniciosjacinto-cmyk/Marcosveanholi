@@ -1380,7 +1380,10 @@ function cdItems(sec, hoje, ic) {
       const parts = f.split(/\s*,\s*(?=\p{L})/u);
       if (parts.length < 2) return [f];
       const isV = p => FORMS.has(low(p.split(/\s+/)[0]));
+      const CDN = /^(alta|dieta|jejum|sintomaticos?|analgesia|hidratacao|deambulacao|curativo|orientacoes|retorno|reavaliacao|profilaxia|fisioterapia|tcle|apa|aviso|reserva|vigilancia|cuidados|observacao|internacao|transferencia|seguimento|antibioticoterapia|atb|programacao|repouso|sng|svd|dreno|labs?|exames|usg|tc|rx|eda|cpre|parecer|ic\b|interconsulta|tev|cabeceira|controles?|balanco|glicemia|hgt|decubito|mudanca de decubito)/;
+      const isItem = p => isV(p) || CDN.test(low(p));
       const verbish = parts.filter(p => isV(p) || /^sintom/i.test(p)).length;
+      if (parts.every(isItem) && parts.every(p => p.length <= 70)) return parts;
       if (verbish * 2 > parts.length && parts.every(p => p.length <= 70)) return parts;
       if (!isV(parts[0]) && parts.length >= 3 && parts.every(p => p.length <= 45)) return parts;
       return [f];
