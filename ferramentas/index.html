@@ -109,7 +109,7 @@ kbd.k{font:500 13px/1 Ubuntu,system-ui,sans-serif;border:1px solid var(--muted);
 <dt>PDF na faixa verde</dt><dd>vai direto para Exames</dd>
 </dl>
 <p>Cada ferramenta tem a versão com IA no Claude, que também lê foto e print do laudo e redige a partir de texto livre.</p>
-<p class="nota">Página de apoio feita por residentes. Não é um site oficial da UNIFESP.</p>
+<p class="nota">Página de apoio feita por residentes. Não é um site oficial da UNIFESP.<span id="verHub"></span></p>
 <form method="dialog"><button class="fechar" type="submit">Fechar</button></form>
 </div>
 </dialog>
@@ -120,6 +120,9 @@ const TOOLS = [
   { id: 'exames', src: '../exames/?embed=1', title: 'Exames, culturas e AP', ai: 'https://claude.ai/artifact/82zeLxzHifxS4KpTxLUyQZ' },
   { id: 'interconsulta', src: '../interconsulta/?embed=1', title: 'Interconsulta', ai: 'https://claude.ai/artifact/XXVfhnQFoUN25V6hYyN8FU' }
 ];
+const BUILD = '20261211-2309';
+const verTxt = b => { const m = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})$/.exec(b || ''); return m ? `${m[3]}/${m[2]} ${m[4]}:${m[5]}` : ''; };
+let VER = BUILD;
 const ai = document.getElementById('ai');
 const tabs = TOOLS.map(t => document.getElementById('t-' + t.id));
 let active = -1, pendingFiles = null;
@@ -128,7 +131,7 @@ function frameOf(i) {
   let f = p.querySelector('iframe');
   if (!f) {
     f = document.createElement('iframe');
-    f.src = t.src; f.title = t.title;
+    f.src = t.src + (verTxt(VER) ? '&v=' + VER : ''); f.title = t.title;
     f.setAttribute('allow', 'clipboard-read; clipboard-write');
     p.appendChild(f);
   }
@@ -183,9 +186,28 @@ document.addEventListener('drop', e => {
   if (had && f.contentWindow) f.contentWindow.postMessage({ hubFiles: files }, location.origin);
   else pendingFiles = files;
 });
-const fromHash = TOOLS.findIndex(t => '#' + t.id === location.hash);
-let saved = -1; try { saved = TOOLS.findIndex(t => t.id === localStorage.getItem('cg-hub-tab')); } catch (e) {}
-show(fromHash >= 0 ? fromHash : saved >= 0 ? saved : 0);
+/* versão: o GitHub Pages deixa o navegador guardar a página por 10 min; confere se há uma mais nova antes de abrir as ferramentas */
+async function latestBuild() {
+  if (!verTxt(BUILD)) return '';
+  try {
+    const c = new AbortController(); const tm = setTimeout(() => c.abort(), 1500);
+    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store', signal: c.signal }); clearTimeout(tm);
+    const j = r.ok ? await r.json() : null;
+    return j && typeof j.v === 'string' && verTxt(j.v) ? j.v : '';
+  } catch (e) { return ''; }
+}
+(async () => {
+  const latest = await latestBuild();
+  if (latest && latest > BUILD) {
+    const q = new URLSearchParams(location.search);
+    if (q.get('v') !== latest) { q.set('v', latest); location.replace(location.pathname + '?' + q.toString() + location.hash); return; }
+    VER = latest;
+  }
+  const vr = document.getElementById('verHub'); if (vr && verTxt(BUILD)) vr.textContent = ' Versão de ' + verTxt(BUILD) + '.';
+  const fromHash = TOOLS.findIndex(t => '#' + t.id === location.hash);
+  let saved = -1; try { saved = TOOLS.findIndex(t => t.id === localStorage.getItem('cg-hub-tab')); } catch (e) {}
+  show(fromHash >= 0 ? fromHash : saved >= 0 ? saved : 0);
+})();
 window.addEventListener('hashchange', () => { const j = TOOLS.findIndex(t => '#' + t.id === location.hash); if (j >= 0 && j !== active) show(j); });
 }
 </script>
