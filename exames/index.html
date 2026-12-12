@@ -103,7 +103,7 @@ textarea{flex:none;height:38svh;font-size:16px}
 </select>
 <span id="det" aria-live="polite"></span>
 </div>
-<textarea id="src" spellcheck="false" wrap="off" aria-label="Texto do laudo"></textarea>
+<textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="sentences" wrap="off" aria-label="Texto do laudo"></textarea>
 <div class="acts">
 <div id="iarow" hidden>
 <button id="ia" class="pri" type="button">Ler com IA</button>
@@ -834,7 +834,7 @@ const tipo = $('tipo'), det = $('det'), pl = $('pl'), seg = $('seg'), iaBtn = $(
 const iarow = $('iarow'), prev = $('prev'), hint = $('hint'), foot = $('foot'), ptitle = $('ptitle');
 const drop = $('drop'), fileIn = $('file'), filesUl = $('files'), dropHint = $('dropHint'), sampleP = $('sample') || { hidden: true };
 const confBox = $('confBox'), confSum = $('confSum'), confBody = $('confBody');
-const AI_URL = 'https://claude.ai/artifact/82zeLxzHifxS4KpTxLUyQZ', GH_URL = '', HUB_URL = '../ferramentas/';
+const AI_URL = 'https://claude.ai/artifact/82zeLxzHifxS4KpTxLUyQZ', GH_URL = '', HUB_URL = '../ferramentas/', BUILD = '20261211-2309';
 if (HUB_URL && !/__HUB/.test(HUB_URL) && !document.documentElement.classList.contains('embed')) $('hubLink').hidden = false;
 const iaLink = $('iaLink'), ghRow = $('ghRow'), ghLink = $('ghLink');
 let SKILL = null;
@@ -1170,6 +1170,22 @@ if (!SKILL && /^https:\/\//.test(AI_URL)) {
 if (!SKILL && window.parent !== window) document.addEventListener('keydown', e => { if (e.altKey && !e.ctrlKey && !e.metaKey && /^[1-9]$/.test(e.key)) { e.preventDefault(); try { window.parent.postMessage({ hubTab: +e.key }, location.origin); } catch (x) {} } });
 window.addEventListener('message', e => { if (e.origin !== location.origin || !e.data || !e.data.hubFiles) return; addFiles(e.data.hubFiles); });
 if (!SKILL && window.parent !== window) try { window.parent.postMessage({ hubReady: 'exames' }, location.origin); } catch (x) {}
+/* versão: o GitHub Pages deixa o navegador guardar a página por 10 min; confere se há uma mais nova e recarrega (só com os campos vazios) */
+{
+  const verTxt = b => { const m = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})$/.exec(b || ''); return m ? `${m[3]}/${m[2]} ${m[4]}:${m[5]}` : ''; };
+  if (!SKILL && verTxt(BUILD)) {
+    const vEl = document.createElement('span'); vEl.id = 'ver'; vEl.textContent = ' Versão de ' + verTxt(BUILD) + '.'; foot.appendChild(vEl);
+    const typed = () => [...document.querySelectorAll('textarea, input[type=text]')].some(e => e.value.trim());
+    fetch('../ferramentas/version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
+      const latest = j && typeof j.v === 'string' && verTxt(j.v) ? j.v : '';
+      if (!latest || latest <= BUILD) return;
+      const q = new URLSearchParams(location.search);
+      if (q.get('v') === latest) return;
+      if (typed()) { vEl.textContent = ' Há uma versão mais nova (' + verTxt(latest) + '): recarregue a página quando terminar.'; return; }
+      q.set('v', latest); location.replace(location.pathname + '?' + q.toString() + location.hash);
+    }).catch(() => {});
+  }
+}
 runLocal();
 }
 </script>
