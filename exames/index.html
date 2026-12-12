@@ -103,42 +103,7 @@ textarea{flex:none;height:38svh;font-size:16px}
 </select>
 <span id="det" aria-live="polite"></span>
 </div>
-<p class="sample" id="sample">Exemplo fictício das skills. Cole o seu laudo por cima ou arraste o PDF.</p>
-<textarea id="src" spellcheck="false" wrap="off" aria-label="Texto do laudo" aria-describedby="sample">Coleta: 10/09/2026 06:10    Liberação: 10/09/2026 08:02
-Hemoglobina ........ 10,9 g/dL      (13,5 a 17,5)      L
-Hematócrito ........ 33,1 %         (41 a 53)          L
-Leucócitos ......... 14.320 /mm³    (4.000 a 11.000)   H
-  Neutrófilos ...... 11.170 /mm³
-  Linfócitos ....... 1.580 /mm³
-  Monócitos ........ 1.290 /mm³
-  Eosinófilos ...... 230 /mm³
-  Basófilos ........ 50 /mm³
-Plaquetas .......... 312 x10³/µL    (150 a 450)
-Ureia .............. 48 mg/dL       (15 a 40)          H
-Creatinina ......... 1,02 mg/dL     (0,70 a 1,30)
-TFG (CKD-EPI) ...... 88 mL/min/1,73m²
-Sódio .............. 136 mmol/L     (136 a 145)
-Potássio ........... 3,4 mmol/L     (3,5 a 5,1)        L
-Magnésio ........... 1,6 mg/dL      (1,6 a 2,6)
-PCR ................ 187,4 mg/L     (inferior a 5,0)
-TTPA ............... 31,2 s    Relação: 1,04
-TP ................. 13,8 s    Atividade: 82 %    RNI: 1,12
-Lipase ............. em análise
-
-HEMOCULTURA
-TEMPO DE POSITIVIDADE 16:58 hora e minutos
-RESULTADO Staphylococcus epidermidis
-MECANISMO DE RESISTÊNCIA Isolado resistente à oxacilina
-CIPROFLOXACINA RESISTENTE CLINDAMICINA RESISTENTE
-GENTAMICINA RESISTENTE LINEZOLIDA SENSIVEL
-VANCOMICINA SENSIVEL
-RESULTADO Pseudomonas aeruginosa
-MECANISMO DE RESISTÊNCIA Possível produtor de betalactamase tipo AmpC
-AMICACINA SENSIVEL CEFEPIME SENSIVEL IMIPENEM SENSIVEL
-MEROPENEM SENSIVEL PIPERACILINA/TAZOBACTAM SENSIVEL
-MÉTODO: FLUOROMETRIA
-MATERIAL: SANGUE DE CATETER VENOSO CENTRAL
-Data: 13/10/2025</textarea>
+<textarea id="src" spellcheck="false" wrap="off" aria-label="Texto do laudo"></textarea>
 <div class="acts">
 <div id="iarow" hidden>
 <button id="ia" class="pri" type="button">Ler com IA</button>
@@ -867,7 +832,7 @@ const $ = id => document.getElementById(id);
 const src = $('src'), out = $('out'), cnt = $('cnt'), st = $('st'), cb = $('cb'), cp = $('cp'), cu = $('cu'), lim = $('limpar');
 const tipo = $('tipo'), det = $('det'), pl = $('pl'), seg = $('seg'), iaBtn = $('ia'), nivel = $('nivel'), iast = $('iast');
 const iarow = $('iarow'), prev = $('prev'), hint = $('hint'), foot = $('foot'), ptitle = $('ptitle');
-const drop = $('drop'), fileIn = $('file'), filesUl = $('files'), dropHint = $('dropHint'), sampleP = $('sample');
+const drop = $('drop'), fileIn = $('file'), filesUl = $('files'), dropHint = $('dropHint'), sampleP = $('sample') || { hidden: true };
 const confBox = $('confBox'), confSum = $('confSum'), confBody = $('confBody');
 const AI_URL = 'https://claude.ai/artifact/82zeLxzHifxS4KpTxLUyQZ', GH_URL = '', HUB_URL = '../ferramentas/';
 if (HUB_URL && !/__HUB/.test(HUB_URL) && !document.documentElement.classList.contains('embed')) $('hubLink').hidden = false;

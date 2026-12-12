@@ -104,24 +104,7 @@ textarea{flex:none;height:40svh;font-size:16px}
 </select>
 <span id="det" aria-live="polite"></span>
 </div>
-<p class="sample" id="sample">Exemplo fictício da skill. Cole o seu prontuário por cima.</p>
-<textarea id="src" spellcheck="false" aria-label="Prontuário" aria-describedby="sample">pcte masc 54a
-HPMA: PACIENTE REFERE DOR EM FID HA 4 DIAS, INICIALMENTE PERIUMBILICAL, COM FEBRE NAO AFERIDA E VOMITOS. PROCUROU UPA EM 18/11 SENDO TRANSFERIDO.
-ap has dm2. usa losartana 50mg 2x dia e metformina 850mg 2x. tabagista 20 anos maço. cirurgia previa hernioplastia inguinal D 2015
-EF adm: REG, desidratado +/4, febril 38,2, abd flacido doloroso em FID com defesa, blumberg +
-labs 18/11 hb 14,1 ht 42 leuco 19.800 (N 88% L 7%) plaq 254 mil ur 48 cr 1,3 na 136 k 3,6 pcr 22,4
-19/11/2026: Hb 12,9 | Leuco 15.200 (N/L:9) | Plaq 231.000 | Ur 40,00 | Cr 1,00 | Na 138 | K 3,9 | PCR 30,1
-20/11 hb 12,5 leuco 11.900 (1/70) plaq 240.000 na 139 k 4,0 u 31 cr 0,8 pcr 18,7 amilase 60
-tc abd 18/11 PROTOCOLO 99887766 resultados.exemplo.com.br Apêndice cecal de calibre aumentado (1,4 cm), com apendicolito e
-borramento da gordura adjacente. Coleção periapendicular de 3,2 x 2,1 cm. Ausência de pneumoperitônio. Adendo criado por: Fulano
-hmc 19/11 em andamento
-cef + metro d0 18/11
-PO 19/11 apendicectomia VLP + DC. achado apendicite aguda fase 4 de gomes
-evolução: paciente em jejum aguardando CC
-evolucao: pcte em leito de enfermaria, refere dor leve na FO, aceitando dieta liquida, sem vomitos, flatos +, nao evacuou
-EF: BEG CHAAA LOTE, abd flacido, doloroso leve peri FO, DB neg, FO sem secreção, dreno de penrose em FID 40ml seroso
-controles 21/11 PAS 110-128 // PAD 70-80 // PAM - // FC 72-90 // FR 16-18 // Tax: 36,4-37,6 // SatO2 96-98 // GLI - // DRENO 40
-conduta c/ dra helena: progredido dieta p/ branda, mantida atb, sintomaticos, estimular deambulação, solicitado labs, retirar SVD</textarea>
+<textarea id="src" spellcheck="false" aria-label="Prontuário"></textarea>
 </div>
 <div id="pan-dia" class="pan" role="tabpanel" aria-labelledby="tab-dia" hidden>
 <div class="inrow">
@@ -138,7 +121,7 @@ conduta c/ dra helena: progredido dieta p/ branda, mantida atb, sintomaticos, es
 <label class="chk"><input type="checkbox" id="manter"> Manter conduta anterior</label>
 </div>
 <p class="sample" id="diaHelp">Escreva solto o que mudou hoje: queixas, dieta, flatos, diurese, deambulação, exame, dreno, controles, labs e a conduta. O que não mudar fica da evolução anterior e aparece nos pontos a confirmar.</p>
-<textarea id="dia" spellcheck="false" aria-label="Evolução do dia" aria-describedby="diaHelp" placeholder="Ex.: dor leve em FO, aceitando dieta branda sem náuseas, flatos +, evacuou, deambulando. FO sem secreção, dreno 20 ml seroso. Controles 22/11 PAS 110-130 // FC 70-88. CD: retiro dreno, libero dieta livre, alta amanhã"></textarea>
+<textarea id="dia" spellcheck="false" aria-label="Evolução do dia" aria-describedby="diaHelp"></textarea>
 </div>
 <div class="acts">
 <div id="iarow" hidden>
@@ -419,16 +402,21 @@ function expandProse(s) {
 }
 const SIGN_RE = 'blumberg|murphy|rovsing|giordano|jobert|lenander|dunphy|markle|courvoisier|cullen|kehr|homans|db|psoas|obturador';
 function signs(s) {
-  s = s.replace(new RegExp(`(^|[^\\p{L}])(${SIGN_RE})\\s*(?:\\+|pos(?:itivo)?)(?![\\p{L}\\d+])`, 'giu'),
+  s = s.replace(new RegExp(`(^|[^\\p{L}])(${SIGN_RE})\\s*:?\\s*(?:\\(\\s*(?:\\+|pos(?:itivo)?)\\s*\\)|\\+|pos(?:itivo)?)(?![\\p{L}\\d+])`, 'giu'),
     (m, a, n) => a + (PROPER[n.toLowerCase()] || (n.toLowerCase() === 'db' ? 'DB' : n)) + ' positivo');
-  s = s.replace(new RegExp(`(^|[^\\p{L}])(${SIGN_RE})\\s*(?:-|neg(?:ativo)?)(?![\\p{L}\\d\\/])`, 'giu'),
+  s = s.replace(new RegExp(`(^|[^\\p{L}])(${SIGN_RE})\\s*:?\\s*(?:\\(\\s*(?:-|neg(?:ativo)?)\\s*\\)|-|neg(?:ativo)?)(?![\\p{L}\\d\\/])`, 'giu'),
     (m, a, n) => a + (PROPER[n.toLowerCase()] || (n.toLowerCase() === 'db' ? 'DB' : n)) + ' negativo');
   s = s.replace(/(^|[^\p{L}])(flatos)\s*\+(?![\p{L}\d+])/giu, '$1$2 presentes');
   s = s.replace(/(^|[^\p{L}])(flatos)\s*-(?![\p{L}\d\/])/giu, '$1$2 ausentes');
   s = s.replace(/(^|[^\p{L}])(rha)\s*\+(?![\p{L}\d+])/giu, '$1RHA presentes');
   s = s.replace(/(^|[^\p{L}])(rha)\s*-(?![\p{L}\d\/])/giu, '$1RHA ausentes');
   s = s.replace(/(^|[^\p{L}])(diurese)\s*\+(?![\p{L}\d+])/giu, '$1$2 presente');
-  return s;
+  return crase(s);
+}
+const CRASE_W = 'palpa[çc][ãa]o|percuss[ãa]o|ausculta|inspe[çc][ãa]o|descompress[ãa]o|mobiliza[çc][ãa]o|direita|esquerda|beira[- ]leito|beira do leito|noite|tarde|custa d[eo]';
+function crase(s) {
+  s = s.replace(new RegExp(`(^|[^\\p{L}])([aA])(\\s+)(${CRASE_W})(?![\\p{L}])`, 'gu'), (m, p, a, sp, w) => p + (a === 'A' ? 'À' : 'à') + sp + w);
+  return s.replace(/(^|[^\p{L}])([aA])s(\s+)(\d{1,2}\s*(?:h|:)\s*\d{0,2})/gu, (m, p, a, sp, h) => p + (a === 'A' ? 'Às' : 'às') + sp + h);
 }
 function units(s) {
   s = s.replace(/(\d)\s*(mg|mcg|g|kg|ml|mL|ML|cm|mm|ui|UI)(?![\p{L}\d])/gu, (m, d, u) => {
@@ -462,9 +450,12 @@ function fixAccents(s, skip) {
     (m, a, h) => a + (h === 'HA' ? 'HÁ' : h === 'Ha' ? 'Há' : 'há'));
   s = s.replace(/(^|[^\p{L}])(pos)(?=[-\s](?:op|operat|cirurg|prandial|trauma))/giu, (m, a, p) => a + (p[0] === 'P' ? 'Pós' : 'pós'));
   const map = Object.assign({}, ACC); delete map.pos;
-  return suffixAccents(wordMap(map, s, { skipAccented: true, skip }), skip);
+  s = suffixAccents(wordMap(map, s, { skipAccented: true, skip }), skip);
+  const S = SPELL();
+  return S ? S.restore(s, { skip }) : s;
 }
-const fixTypos = s => wordMap(TYPO, s);
+const SPELL = () => (typeof globalThis !== 'undefined' && globalThis.PPC_SPELL) || null;
+const fixTypos = s => { const S = SPELL(); return wordMap(TYPO, S ? S.joinSplit(s) : s); };
 function sentenceCase(s) {
   let t = s.toLowerCase();
   t = t.replace(/[\p{L}][\p{L}\d]*/gu, w => ACR[w] || w);
@@ -515,6 +506,7 @@ const HEADERS = [].concat(
   H('ALERGIAS', 'colon', ['ALERG', 'AL']),
   H('ACX', 'word', ['ANTECEDENTES CIRURGICOS', 'CIRURGIAS PREVIAS', 'CIRURGIA PREVIA', 'CIRURGIAS ANTERIORES', 'CIR. PREVIAS', 'CIR PREVIAS', 'CX PREVIAS', 'CX PREVIA']),
   H('ACX', 'abbr', ['ACX']),
+  H('ACX', 'apctx', ['AC']),
   H('HV', 'word', ['HABITOS E VICIOS', 'HABITOS DE VIDA', 'HABITOS', 'VICIOS', 'TABAGISMO/ETILISMO', 'TABAGISMO E ETILISMO', 'TABAGISMO', 'ETILISMO']),
   H('HV', 'abbr', ['HV']),
   H('AF', 'word', ['ANTECEDENTES FAMILIARES', 'HISTORIA FAMILIAR']),
@@ -589,6 +581,7 @@ function matchHeader(line, F, ctx) {
   return null;
 }
 function acceptHeader(d, form, ctx, hash, bullet) {
+  if (d.kind === 'apctx') return APFAM.has(ctx) && (form === 'colon' || form === 'qual');
   if (bullet) return APFAM.has(d.key) && (form === 'colon' || form === 'qual');
   if (hash) return true;
   if (d.kind === 'colon' && !(form === 'colon' || form === 'end')) return false;
@@ -611,7 +604,8 @@ function acceptHeader(d, form, ctx, hash, bullet) {
 }
 function matchCab(F) {
   const t = F.replace(/^[#\s*]+|[#\s*]+$/g, '').replace(/\s+/g, ' ');
-  if (/^PS (DE |DA )?CIRURGIA GERAL$/.test(t)) return 'ps';
+  if (/^(PS|PRONTO[ -]?SOCORRO)( (DE|DA))? (CIRURGIA GERAL|CIRURGIA|CG)$/.test(t)) return 'ps';
+  if (/^(CG|CIRURGIA GERAL) ?[-–—]? ?(ENFERMARIA|ENF)$|^(ENFERMARIA|ENF) (DA |DE )?(CG|CIRURGIA GERAL)$|^CG$/.test(t)) return 'enf';
   if (/^(CIRURGIA GERAL|CG) ?[-–—] ?INTERCONSULTA$|^INTERCONSULTA ?[-–—]? ?(DA )?(CIRURGIA GERAL|CG)$/.test(t)) return 'ic';
   if (/^INTERCONSULTA ?[-–—]? ?(DA )?CIRURGIA PEDIATRICA$|^CIRURGIA PEDIATRICA ?[-–—] ?INTERCONSULTA$/.test(t)) return 'icped';
   if (/^CIRURGIA PEDIATRICA$/.test(t)) return 'ped';
@@ -1582,10 +1576,30 @@ function analyze(text, opts) {
     if (key === 'AP') { for (const p of parts) { const sp = splitAPText(p); for (const k in sp) ap[k].push(...sp[k]); } }
     else ap[key].push(...parts);
   }
+  const INLINE = [[/^(?:muc|meds?|medica[cç](?:[õo]es|[ãa]o)|uso)$/i, 'MUC'], [/^(?:alergias?|alerg|al)$/i, 'ALERGIAS'], [/^(?:acx|ac|cx|cir(?:urgias?)?(?:\s+pr[eé]vias?)?|antecedentes cir[úu]rgicos)$/i, 'ACX'], [/^(?:hv|h[áa]bitos?(?: e v[íi]cios)?|tabagismo|etilismo|v[íi]cios)$/i, 'HV'], [/^(?:af|hf|antecedentes familiares)$/i, 'AF'], [/^(?:ap|comorbidades)$/i, 'AP'], [/^dum$/i, 'DUM']];
+  const labelKey = l => { const f = l.trim(); for (const [re, k] of INLINE) if (re.test(f)) return k; return null; };
+  let acRead = false;
+  for (const k of Object.keys(ap)) {
+    ap[k] = ap[k].flatMap(v => {
+      const segs = v.split(/\s+\/\s+|\s*;\s*/);
+      const lab = sg => { const m = sg.match(/^\s*([\p{L}. ]{1,25}?)\s*:\s*(.*)$/u); return m && labelKey(m[1]) ? [labelKey(m[1]), m[2], m[1]] : null; };
+      if (!segs.some(lab)) return [v];
+      let cur = k; const keep = [];
+      for (const sg of segs) {
+        const L = lab(sg);
+        if (L) { cur = L[0]; if (/^ac$/i.test(L[2].trim())) acRead = true; if (cur === k) keep.push(L[1]); else ap[cur].push(L[1]); continue; }
+        if (cur === k) keep.push(sg); else ap[cur].push(sg);
+      }
+      return keep.length ? [keep.join(' / ')] : [];
+    });
+  }
+  if (acRead || secs.some(sc => sc.key === 'ACX' && sc.alt === 'AC')) pontos.push('AP: "Ac" lido como ACX (antecedentes cirúrgicos) — confira');
   const apOut = [];
   const LBL = { AP: 'AP', MUC: 'MUC', ALERGIAS: 'ALERGIAS', ACX: 'ACX', HV: 'HV', AF: 'AF', DUM: 'DUM', APP: 'APP', APF: 'APF' };
   for (const k of ['AP', 'MUC', 'ALERGIAS', 'ACX', 'HV', 'AF', 'DUM', 'APP', 'APF']) {
     const items = apItems(ap[k], k);
+    const negs = ap[k].flatMap(v => v.split(/\s+\/\s+|\s*;\s*|\n/)).filter(v => /^\s*(n\s?ega|nego|nenhuma?)\s*\.?\s*$/i.test(v)).length;
+    if (negs > 1 && items.length === 1) pontos.push(`AP: "Nega" repetido em ${LBL[k]} (um sem rótulo) — confira se era de outro item (ALERGIAS, HV)`);
     if (items.length) apOut.push(`- ${LBL[k]}: ${items.join(' / ')}`);
   }
   const hasAP = apOut.length > 0;
@@ -2074,7 +2088,7 @@ for (const t of [tabBase, tabDia]) t.addEventListener('keydown', e => { if (e.ke
 vseg.addEventListener('click', e => { const b = e.target.closest('button[data-w]'); if (!b) return; want = b.dataset.w; render(); });
 tipo.addEventListener('change', () => { try { localStorage.setItem('ppc-tipo', tipo.value); } catch (e) {} if (ia) dropIA(); runLocal(); });
 nivel.addEventListener('change', () => { try { localStorage.setItem('ppc-nivel', nivel.value); } catch (e) {} });
-lim.addEventListener('click', () => { src.value = ''; dia.value = ''; leito.value = ''; manter.checked = false; want = 'full'; dropIA(); runLocal(); say(''); iast.textContent = ''; $('sample').hidden = true; setTab('base'); src.focus(); });
+lim.addEventListener('click', () => { src.value = ''; dia.value = ''; leito.value = ''; manter.checked = false; want = 'full'; dropIA(); runLocal(); say(''); iast.textContent = ''; setTab('base'); src.focus(); });
 seg.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; view = b.dataset.v; render(); });
 
 /* copiar */
@@ -2260,8 +2274,10 @@ if (!SKILL && /^https:\/\//.test(AI_URL)) {
 }
 
 if (!SKILL && window.parent !== window) document.addEventListener('keydown', e => { if (e.altKey && !e.ctrlKey && !e.metaKey && /^[1-9]$/.test(e.key)) { e.preventDefault(); try { window.parent.postMessage({ hubTab: +e.key }, location.origin); } catch (x) {} } });
+window.addEventListener('ppc-dict', () => { if (!streaming) runLocal(); });
 runLocal();
 }
 </script>
+<script src="../ferramentas/dic-pt.js" async></script>
 </body>
 </html>

@@ -107,16 +107,7 @@ textarea{flex:none;height:36svh;font-size:16px}
 <label class="lbl" for="motivo">O que você quer do especialista
 <input id="motivo" type="text" autocomplete="off" placeholder="Ex.: ajuste de antibioticoterapia conforme culturas">
 </label>
-<p class="sample" id="sample">Exemplo fictício da skill. Cole por cima os dados do seu paciente, em campos ou a nota padronizada.</p>
-<textarea id="src" spellcheck="false" aria-label="Dados do paciente" aria-describedby="sample">Especialidade: Oncologia
-Procedimento: Gastrectomia total + linfadenectomia D2 + esofagojejunostomia T-L + reconstrução em Y de Roux + DC
-Data: 14/10/25
-Diagnóstico: Adenocarcinoma gástrico em incisura angular (T3N0M0)
-História clínica: epigastralgia crônica com perda ponderal de 10 kg no último ano
-Comorbidades: HAS
-Medicações: losartana 50 mg/dia
-Exames: EDA e AP confirmando adenocarcinoma difuso em anel de sinete
-Motivo: Definição de conduta adjuvante pós-operatória</textarea>
+<textarea id="src" spellcheck="false" aria-label="Dados do paciente"></textarea>
 <div class="acts">
 <div id="iarow" hidden>
 <button id="ia" class="pri" type="button">Redigir com IA</button>
@@ -436,7 +427,7 @@ root.ICX = ICX;
 const $ = id => document.getElementById(id);
 const src = $('src'), out = $('out'), cnt = $('cnt'), st = $('st'), cp = $('cp'), lim = $('limpar'), modelo = $('modelo');
 const esp = $('esp'), espOutra = $('espOutra'), motivo = $('motivo'), pl = $('pl'), seg = $('seg'), iaBtn = $('ia'), nivel = $('nivel'), iast = $('iast');
-const iarow = $('iarow'), prev = $('prev'), hint = $('hint'), foot = $('foot'), ptitle = $('ptitle'), sampleP = $('sample');
+const iarow = $('iarow'), prev = $('prev'), hint = $('hint'), foot = $('foot'), ptitle = $('ptitle'), sampleP = $('sample') || { hidden: true };
 const AI_URL = 'https://claude.ai/artifact/XXVfhnQFoUN25V6hYyN8FU', GH_URL = '', HUB_URL = '../ferramentas/';
 if (HUB_URL && !/__HUB/.test(HUB_URL) && !document.documentElement.classList.contains('embed')) $('hubLink').hidden = false;
 const iaLink = $('iaLink'), ghRow = $('ghRow'), ghLink = $('ghLink');
@@ -469,7 +460,7 @@ function render() {
   for (const b of seg.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === view));
 }
 function runLocal() {
-  try { local = ICX.process(src.value, { esp: espVal(), motivo: motivo.value, hoje }); }
+  try { local = ICX.process(src.value, { esp: espVal(), motivo: motivo.value, hoje }); const S = window.PPC_SPELL; if (S && local.text) local.text = S.crase(S.restore(S.joinSplit(local.text))); }
   catch (e) { local = { text: '', avisos: ['Erro no modo local: ' + (e && e.message || e)] }; }
   if (!local.text && sample && src.value.trim() && !/Escolha a especialidade/.test(local.avisos.join(' '))) local.avisos = local.avisos.concat('Toque em "Redigir com IA" para redigir a partir deste texto.');
   render();
@@ -594,8 +585,10 @@ if (!SKILL && /^https:\/\//.test(AI_URL)) {
 }
 
 if (!SKILL && window.parent !== window) document.addEventListener('keydown', e => { if (e.altKey && !e.ctrlKey && !e.metaKey && /^[1-9]$/.test(e.key)) { e.preventDefault(); try { window.parent.postMessage({ hubTab: +e.key }, location.origin); } catch (x) {} } });
+window.addEventListener('ppc-dict', () => { if (!streaming) runLocal(); });
 runLocal();
 }
 </script>
+<script src="../ferramentas/dic-pt.js" async></script>
 </body>
 </html>
