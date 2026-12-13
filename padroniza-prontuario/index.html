@@ -1864,7 +1864,10 @@ function cdItems(sec, hoje, ic) {
     if (!line) continue;
     if (shout) line = sentenceCase(line);
     // frases separadas por ponto viram itens ("Internação. Solicito USG."), salvo a comunicação que fecha a frase anterior
-    let frags = line.split(/(?<!\b(?:dra?|sra?|prof|aprox|ex|obs|p|n|nº|vs|etc))\.\s+(?=\p{Lu})(?!(?:paciente|familiares?|acompanhante)\s+(?:e\s+\p{L}+\s+)?cientes?)/u);
+    const CDN0 = /^(alta|dieta|jejum|sintom|analgesia|hidrata|deambula|curativo|orienta|retorno|reavalia|profilaxia|fisioterapia|tcle|apa\b|aviso|reserva|vigil|cuidados|observa|interna|transfer|seguimento|antibiotic|atb\b|programa|repouso|sng|svd|dreno|labs?\b|exames|usg|tc\b|rx\b|eda\b|cpre|parecer|interconsulta|reconcilia)/;
+    if (COMM.test(line)) { gid++; raw.push({ t: line, g: gid }); continue; } // comunicação fica numa linha só
+    let frags = line.split(/(?<!\b(?:dra?|sra?|prof|aprox|ex|obs|p|n|nº|vs|etc))\.\s+(?=\p{L})(?!(?:(?:paciente|familiares?|acompanhante)\s+(?:e\s+\p{L}+\s+)?)?cientes?)/iu)
+      .reduce((acc, f) => { const w0 = low(f.split(/\s+/)[0] || ''); if (acc.length && !/^\p{Lu}/u.test(f) && !FORMS.has(w0) && !CDN0.test(low(f))) acc[acc.length - 1] += '. ' + f; else acc.push(f); return acc; }, []);
     frags = frags.flatMap(f => f.split(/\s*;\s*/));
     frags = frags.flatMap(f => {
       const parts = f.split(/\s*,\s*(?=\p{L})/u);
@@ -2565,7 +2568,7 @@ const iarow = $('iarow'), prev = $('prev'), hint = $('hint'), foot = $('foot'), 
 const dia = $('dia'), leito = $('leito'), manter = $('manter'), tabBase = $('tab-base'), tabDia = $('tab-dia'), panBase = $('pan-base'), panDia = $('pan-dia'), diaDot = $('diaDot'), vseg = $('vseg');
 const hasDia = () => !!dia.value.trim();
 let want = 'full';
-const AI_URL = 'https://claude.ai/artifact/X2Xkopkz4TfqWzqgFSkaVw', GH_URL = 'https://viniciosjacinto-cmyk.github.io/Marcosveanholi/padroniza-prontuario/', HUB_URL = '../ferramentas/', BUILD = '20261213-1849';
+const AI_URL = 'https://claude.ai/artifact/X2Xkopkz4TfqWzqgFSkaVw', GH_URL = 'https://viniciosjacinto-cmyk.github.io/Marcosveanholi/padroniza-prontuario/', HUB_URL = '../ferramentas/', BUILD = '20261213-1854';
 if (HUB_URL && !/__HUB/.test(HUB_URL) && !document.documentElement.classList.contains('embed')) $('hubLink').hidden = false;
 const iaLink = $('iaLink'), ghRow = $('ghRow'), ghLink = $('ghLink');
 let SKILL = null;
