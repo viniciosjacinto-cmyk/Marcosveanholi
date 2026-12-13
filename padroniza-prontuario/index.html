@@ -900,8 +900,18 @@ function parse(text, hoje, pontos, mode) {
     if (h && h.key === 'LABS' && cur && cur.key === 'LABS' && h.form !== 'end' && cur.ext) { addLine(line); continue; }
     // "AP: fragmentos de carcinoma…" é laudo de anatomopatológico, não antecedente pessoal
     if (h && h.key === 'AP' && h.form !== 'end' && (ctx === 'ANATOMO' || PATH_REPORT_RE.test(h.inline || ''))) {
-      if (ctx === 'ANATOMO') addLine(line); else push({ key: 'ANATOMO', inline: '', lines: [line] });
+      if (ctx === 'ANATOMO') { addLine(line); continue; }
+      let fromImg = null;
+      if (ctx === 'IMG') {
+        const it = [...cur.lines].reverse().find(x => typeof x === 'object' && x.item);
+        if (it) { const dt = findDate(it.item, hoje); const nm = imgHead(dt ? it.item.slice(0, dt.index) : it.item.split(':')[0]); fromImg = { name: nm.toLowerCase(), date: dt ? dS(dt.o) : '' }; }
+      }
+      push({ key: 'ANATOMO', inline: '', lines: [line], fromImg });
       continue;
+    }
+    if (h === null && (ctx === 'ANATOMO' || ctx === 'INTRAOP') && mode !== 'daily') {
+      const r = routeLine(F, 'TOP', mode);
+      if (r && ['IMG', 'LABS', 'MICRO', 'ATB', 'CTRL'].includes(r)) { push({ key: r, inline: '', lines: [r === 'IMG' ? { item: line } : line] }); continue; }
     }
     if (h) {
       let inl = h.inline || '';
@@ -1024,6 +1034,7 @@ function labPairs(text) {
 const labKeys = text => { const out = new Set(); const L = low(labPairs(text)); let m; LAB_PAIR.lastIndex = 0; while ((m = LAB_PAIR.exec(L))) { const k = LAB_MAP.get(m[1].replace(/\s+/g, ' ')) || LAB_MAP.get(m[1]); if (k) out.add(k); } return out; };
 const MAIN_ORDER = ['Hb', 'Ht', 'Leuco', 'Plq', 'Ur', 'Cr', 'Na', 'K', 'Ca', 'Ca ion', 'Mg', 'Cl', 'Fosf', 'TGO', 'TGP', 'FA', 'GGT', 'BT', 'Amil', 'Lip', 'Alb', 'Glic', 'CT', 'Tg', 'PCR', 'VHS', 'INR', 'TTPA', 'Fibrinog'];
 const GASO_KEYS = new Set(['pH', 'pCO2', 'pO2', 'BIC', 'BE', 'Lact', 'SatG']);
+const GASO_SIDE = new Set(['Na', 'K', 'Cl', 'Ca ion', 'Glic', 'Hb', 'Ht']); // vêm na gaso e ficam nela se não vierem no soro
 const DEC_ALWAYS = new Set(['Hb', 'Ht', 'Cr', 'K', 'Na', 'Ca', 'Ca ion', 'Mg', 'Fosf', 'Cl', 'INR', 'BT', 'BD', 'BI', 'Alb', 'PCR', 'pH', 'Lact', 'BIC', 'BE', 'pCO2', 'pO2', 'HbA1c', 'Troponina', 'TSH', 'T4L', 'Ur']);
 function numOf(raw, key) {
   let s = raw.replace(/\s+/g, '');
@@ -1065,7 +1076,11 @@ function parseDiff(txt) {
   const nl = t.match(/n\s*\/\s*l\s*[:=]?\s*(\d+(?:[.,]\d+)?)/);
   if (nl) { out.nlGiven = nl[1].replace('.', ','); t = t.replace(nl[0], ' '); }
   const ratio = t.trim().match(/^(\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)$/);
-  if (ratio) { out.Bast = ratio[1]; out.Seg = ratio[2]; return out; }
+  if (ratio) {
+    const a = parseFloat(ratio[1].replace(',', '.')), b = parseFloat(ratio[2].replace(',', '.'));
+    if (a <= 20 && b >= 40 && a + b <= 100) { out.Bast = ratio[1]; out.Seg = ratio[2]; return out; } // (1/70) = bastões/segmentados
+    out.ambig = true; return out; // (90/5): seg/linf? seg/bast? — não adivinho
+  }
   if (/^\s*\d+(?:[.,]\d+)?\s*\/\s*\d+(?:[.,]\d+)?\s*\/\s*\d+/.test(t)) { out.ambig = true; return out; }
   const NAMES = [['Blast', 'blastos|blast'], ['Mielo', 'mielocitos|mielo'], ['Meta', 'metamielocitos|meta'], ['Linf atípicos', 'linfocitos atipicos|linf atipicos|linf atip|atipicos'],
     ['Bast', 'bastonetes|bastoes|bast|bt|b'], ['Seg', 'segmentados|segm|seg|s'], ['Neutr', 'neutrofilos|neutr|neut|n'], ['Linf', 'linfocitos|linf|l'],
@@ -1098,7 +1113,7 @@ function labRows(sec, hoje, pontos) {
   let curRow = null;
   const GROUP = '(?:lab(?:s|oratorio|oratoriais|oratorial)?|exames?(?:\\s+(?:laboratoriais|de sangue|externos?|complementares))?|sangue|bioquimica|hemograma|urina|gasometria|marcadores(?:\\s+tumorais)?|marcadores\\s+de\\s+\\w+|sorologias?|coagulograma|eletrolitos|funcao\\s+(?:renal|hepatica|tireoidiana)|enzimas\\s+(?:hepaticas|pancreaticas|cardiacas)|perfil\\s+\\w+|provas\\s+de\\s+\\w+|hepatograma|lipidograma|cinetica\\s+do\\s+ferro)';
   const LAB_LABEL = new RegExp(`^${GROUP}\\s*[:\\-–]?\\s*`, 'i');
-  let pendingDate = null;
+  let pendingDate = null, midDate = false;
   for (let line of raw) {
     let ext = false;
     if (line.startsWith(EXT_MARK)) { ext = true; line = line.slice(EXT_MARK.length); }
@@ -1115,6 +1130,7 @@ function labRows(sec, hoje, pontos) {
       if (ds.length === 1 && /^\s*[:\-–]?\s*[<>]?\s*\d/.test(line.slice(ds[0].index + ds[0][0].length))) {
         const m = ds[0];
         line = `${m[0]}: ` + (line.slice(0, m.index) + line.slice(m.index + m[0].length)).replace(/\s{2,}/g, ' ').replace(/\s*:\s*(?=\d)/, ' ');
+        midDate = true;
       } else if (!ds.length && pendingDate && countAnalytes(foldA(line)) >= 1) line = `${dS(pendingDate)}: ` + line;
     }
     let L = low(line);
@@ -1132,7 +1148,8 @@ function labRows(sec, hoje, pontos) {
       if (tm && !extra) { extra = `${p2(tm[1])}h${tm[2]}`; rest = rest.slice(tm[0].length); }
       else if (extra && /^\s*\d{1,2}[h:]\d{2}\s*$/.test(extra)) extra = extra.replace(/^\s*(\d{1,2})[h:](\d{2})\s*$/, (m, a, b) => `${p2(a)}h${b}`);
       rest = rest.replace(/^\s*[:\-–—]\s*/, '');
-      curRow = { o, extra, text: rest, ext };
+      curRow = { o, extra, text: rest, ext, midDate };
+      midDate = false;
       rows.push(curRow);
     } else if (curRow && /^(?:diferencial\s*:?\s*)?(?:(?:seg\w*|bast\w*|neutr\w*|linf\w*|n\/l|blast\w*|mielo\w*|meta\w*|eos\w*|mono\w*|baso\w*)\s*[:=]?\s*\d+(?:[.,]\d+)?\s*%?\s*[,;|/]?\s*){1,}$/.test(L)) {
       const lm = curRow.text.match(/leuc\w*\s*[:=]?\s*[\d.,]+(?:\s*(?:\/\s*mm3|\/\s*mm³|cel\/mm3|\/\s*ul|\/\s*µl))?/i);
@@ -1140,6 +1157,7 @@ function labRows(sec, hoje, pontos) {
       if (lm) curRow.text = curRow.text.slice(0, lm.index + lm[0].length) + diff + curRow.text.slice(lm.index + lm[0].length);
       else curRow.text += ' | ' + line;
     } else if (curRow && countAnalytes(foldA(line)) >= 1 && countAnalytes(foldA(line)) < 3 && !/gaso|u1|urina/i.test(L)) {
+      if (curRow.midDate && curRow.o) (curRow.undated = curRow.undated || []).push(`"${squash(line).slice(0, 40)}"`);
       curRow.text += ' | ' + line;
     } else if (curRow && !curRow.literal && countAnalytes(foldA(labPairs(line))) >= 3 && !/gaso|u1|urina|eas/i.test(L) && !/(?<![a-z])(gaso\w*|gasometria|ga|gv|u1|urina|eas)(?![a-z0-9])/.test(low(curRow.text)) && ![...labKeys(line)].some(k => labKeys(curRow.text).has(k))) {
       if (curRow.o) pontos.push(`Labs ${dS(curRow.o)}: linha sem data ("${squash(line).slice(0, 50)}") juntada a esta coleta — confira`);
@@ -1151,6 +1169,7 @@ function labRows(sec, hoje, pontos) {
       rows.push(curRow);
     }
   }
+  for (const r of rows) if (r.undated) pontos.push(`Labs ${dS(r.o)}: ${r.undated.join(' e ')} ${r.undated.length > 1 ? 'vieram' : 'veio'} sem data — ${r.undated.length > 1 ? 'entraram' : 'entrou'} na data da linha de cima; confira`);
   // externos: as coletas da data do 1º exame trazido (as datas seguintes costumam ser do hospital)
   const firstExt = rows.find(r => r.ext && r.o);
   for (const r of rows) {
@@ -1189,6 +1208,20 @@ function labRowLines(r, pontos, typed) {
   const used = [];
   const blocked = [];
   { let b; LAB_NAMES_SLASH.lastIndex = 0; while ((b = LAB_NAMES_SLASH.exec(L))) blocked.push([b.index, b.index + b[0].length]); }
+  // diferencial em contagem absoluta com % ("Bast 135 (1%) Seg 11.374 (84%) Linf 1083 (8%)"): só os %; eos/baso/mono saem
+  const inlDiff = {};
+  { const CELL = /(?<![a-z])(bastonetes|bastoes|bast|segmentados|segm|seg|neutrofilos|neutr|neut|linfocitos tipicos|linfocitos|linf|monocitos|mono|eosinofilos|eos|basofilos|baso|blastos|blast|metamielocitos|meta|mielocitos|mielo)(?![a-z])\s*[:=]?\s*(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?)?\s*(?:\(\s*(\d+(?:[.,]\d+)?)\s*%\s*\)|%)?/g;
+    let c;
+    while ((c = CELL.exec(L))) {
+      if (!c[2] && !c[3]) continue;
+      const before = L.slice(0, c.index);
+      if ((before.match(/\(/g) || []).length > (before.match(/\)/g) || []).length) continue; // dentro de parênteses: é do Leuco
+      const k = /^bast/.test(c[1]) ? 'Bast' : /^seg/.test(c[1]) ? 'Seg' : /^neut/.test(c[1]) ? 'Neutr' : /^linf/.test(c[1]) ? 'Linf' : /^blast/.test(c[1]) ? 'Blast' : /^meta/.test(c[1]) ? 'Meta' : /^mielo/.test(c[1]) ? 'Mielo' : null;
+      const pct = c[3] != null ? c[3] : (c[0].trim().endsWith('%') ? c[2] : null);
+      if (k && pct != null) inlDiff[k] = pct;
+      used.push([c.index, c.index + c[0].length]);
+    }
+  }
   LAB_PAIR.lastIndex = 0;
   let m;
   while ((m = LAB_PAIR.exec(L))) {
@@ -1219,24 +1252,28 @@ function labRowLines(r, pontos, typed) {
       const pm = tail.match(/^\s*\(\s*(\d+(?:[.,]\d+)?)\s*%\s*\)/);
       if (pm) { val += ` (${fmtN(parseFloat(pm[1].replace(',', '.')))}%)`; end += pm[0].length; }
     }
+    if (key === 'TP') {
+      const pm = tail.match(/^\s*(?:s|seg)?\s*\(\s*(\d+(?:[.,]\d+)?)\s*%\s*\)/);
+      if (pm) { vals.main.TPpct = fmtN(parseFloat(pm[1].replace(',', '.'))) + '%'; end += pm[0].length; }
+    }
     if (key === 'TTPA') {
-      const rm = tail.match(/^\s*(?:s|seg)?\s*\(?\s*(?:r|rel|relacao)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*\)?/);
+      const rm = tail.match(/^\s*(?:s|seg)?\s*\(?\s*(?:r|rel|relacao|p\s*\/\s*n)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*\)?/);
       if (rm) { val += ` (R ${fmtN(parseFloat(rm[1].replace(',', '.')))})`; end += rm[0].length; }
     }
     used.push([m.index, end]);
-    if (key === 'INR' && m[5]) { vals.main.TPpct = fmtN(parseFloat(raw.replace(',', '.'))) + '%'; pontos.push(`Labs ${label}: "INR ${vals.main.TPpct}" é atividade (TP), não INR — entrou só como %`); continue; }
+    if (key === 'INR' && m[5]) { vals.main.TPpct = fmtN(parseFloat(raw.replace(',', '.'))) + '%'; vals.main.TPfromINR = true; continue; }
     if (inU1) {
       if (key === 'Leuco') vals.u1.Leuco = val;
       else if (key === 'Hem') vals.u1.Hem = val;
       continue;
     }
-    if (inGaso) {
+    if (inGaso && (GASO_KEYS.has(key) || GASO_SIDE.has(key))) {
       if (key === 'SatG') continue;
-      if (key === 'Na' || key === 'K') { vals.gaso[key] = val; continue; }
-      vals.gaso[key] = val; continue;
+      if (!vals.gaso[key]) vals.gaso[key] = val;
+      continue;
     }
     if (key === 'SatG' || key === 'Hem' || key === 'Nitr') continue;
-    if (key === 'TP') { if (m[5]) vals.main.TPpct = fmtN(parseFloat(raw.replace(',', '.'))) + '%'; continue; }
+    if (key === 'TP') { if (m[5]) vals.main.TPpct = fmtN(parseFloat(raw.replace(',', '.'))) + '%'; else if (!vals.main.TPs) vals.main.TPs = val; continue; }
     if (MAIN_ORDER.includes(key) || key === 'BD' || key === 'BI' || key === 'HDL' || key === 'LDL') {
       if (vals.main[key] && vals.main[key] !== val) pontos.push(`Labs ${label}: ${key} aparece duas vezes (${vals.main[key]} e ${val}) — mantive o primeiro`);
       else vals.main[key] = val;
@@ -1257,9 +1294,29 @@ function labRowLines(r, pontos, typed) {
   const rawKeep = [];
   const NAME_IN = new RegExp(`(?<![a-z0-9])(?:${LAB_NAME_SRC})(?![a-z0-9])`);
   const MARKS = /(?<![\p{L}\d])(?:s\s*\/\s*d|sem desvio|u1|ui|eas|gaso\w*|gasometria|urina(?: tipo)?(?: 1| i)?|arterial|venosa)(?![\p{L}\d])/giu;
-  for (let ch of left.split(/\s*(?:\||;|\/\/|\s[-–]\s)\s*/)) {
+  const IDX = /(?<![\p{L}\d])(?:vcm|hcm|chcm|rdw(?:-cv)?|tfg|egfr|mpv|vpm|eos|eosinofilos|baso|basofilos|mono|monocitos)\s*[:=]?\s*\d+(?:[.,]\d+)?\s*(?:%|fl|pg|g\/dl|ml\/min(?:\/1,73m2)?)?\s*(?:\(\s*\d+(?:[.,]\d+)?\s*%?\s*\))?/giu;
+  const UNITS = /(?<![\p{L}\d])(?:mg\s*\/\s*dl|g\s*\/\s*dl|meq\s*\/\s*l|mmol\s*\/\s*l|u\s*\/\s*l|ui\s*\/\s*l|ng\s*\/\s*ml|pg\s*\/\s*ml|\/\s*mm3|\/\s*mm³|cel\s*\/\s*mm3|mm3|mm³|\/\s*ul|\/\s*µl|mmhg)(?![\p{L}\d])/giu;
+  const QUAL = '(?:n[aã]o[\\s-]+reagente|reagente|negativ[oa]|positiv[oa]|indetect[aá]vel|detect[aá]vel|ausentes?|presentes?)';
+  const PAIR1 = new RegExp(`^\\s*((?:[\\p{L}][\\p{L}\\d.\\-]*\\s+){0,3}?[\\p{L}][\\p{L}\\d.\\-]*)\\s*[:=]?\\s*(?:([<>]=?\\s*)?(\\d+(?:[.,]\\d+)*)(\\s*%)?(?![\\d\\/]|[.,]\\d)|(${QUAL})(?![\\p{L}]))\\s*[,;]?`, 'iu');
+  const fullCover = ch => { // "Beta-HCG negativo Vitamina D 18 B12 300" → só aceita se os pares cobrem tudo
+    const pairs = []; let t = ch;
+    while (t.trim()) { const m = t.match(PAIR1); if (!m) return null; pairs.push(m); t = t.slice(m[0].length); }
+    return pairs.length ? pairs : null;
+  };
+  for (let ch of left.replace(IDX, ' ').replace(UNITS, ' ').replace(/\(\s*\)/g, ' ').split(/\s*(?:\||;|\/\/|\s[-–]\s)\s*/)) {
     ch = squash(ch.replace(MARKS, ' ')).replace(/^[\s,.;:|/\-–()\[\]]+|[\s,;:|/\-–(\[]+$/g, '');
     if (!ch) continue;
+    { const fc = fullCover(ch);
+      if (fc && !fc.some(m => m[3] && LAB_MAP.has(low(m[1]).replace(/\s+/g, ' ')))) { // nome conhecido com número que o leitor recusou: fica como veio
+        for (const m of fc) {
+          const words = m[1].trim().split(/\s+/);
+          if (words.some(w => DROP.test(low(w).replace(/\.$/, '')))) continue;
+          const o = m[3] ? numOf(m[3], 'X') : null;
+          const v = m[5] ? m[5].replace(/\s+/g, ' ') : (m[2] ? m[2].replace(/\s+/g, '') + ' ' : '') + (o ? fmtN(o.n, 2) : m[3]) + (m[4] ? '%' : '');
+          vals.extra.push([words.join(' ').replace(/^\p{Ll}+$/u, w => w.length <= 4 ? w.toUpperCase() : cap1(w)), v]);
+        }
+        continue;
+      } }
     // sobra com nome de exame conhecido (par sem valor claro, "Hb/Ht 12,6", "TTPA 35,1/29,5"): entra como veio, sem dar o valor a ninguém
     if (NAME_IN.test(low(ch))) { if (/\d/.test(ch)) rawKeep.push(ch); continue; }
     let rest = ch.replace(/((?:[\p{L}][\p{L}.]*\s+){0,2}[\p{L}][\p{L}.]*)(?:\s*[:=\-]\s*|\s+)([<>]=?\s*)?(\d+(?:[.,]\d+)?)(\s*%)?(?!\d|[.,]\d|\s*\/)/gu, (m, n, cmp, v, pc) => {
@@ -1280,9 +1337,13 @@ function labRowLines(r, pontos, typed) {
   if (rawKeep.length) pontos.push(`Labs ${label}: entrou como veio, sem padronizar (não reconheci): "${rawKeep.join(' | ').slice(0, 120)}" — confira`);
   const out = [];
   const mv = vals.main;
+  if (mv.Leuco && !/\[/.test(mv.Leuco) && Object.keys(inlDiff).length) { const b = diffBracket(inlDiff); if (b) mv.Leuco += ' ' + b; }
+  if (mv.TPfromINR) pontos.push(mv.INR || mv.TPs ? `Labs ${label}: "INR ${mv.TPpct}" é atividade do TP, não INR — entrou como % (${mv.TPpct})` : `Labs ${label}: "INR ${mv.TPpct}" parece atividade do TP, não INR — ficou como veio; confira`);
+  if (mv.TPfromINR && !mv.INR && !mv.TPs) { mv.INR = mv.TPpct; delete mv.TPpct; }
   if (mv.INR && mv.TPpct && !/\(/.test(mv.INR)) mv.INR += ` (${mv.TPpct})`;
+  if (!mv.INR && (mv.TPs || mv.TPpct)) mv.TP = mv.TPs ? mv.TPs + (mv.TPpct ? ` (${mv.TPpct})` : '') : mv.TPpct; // sem INR, o TP fica (no lugar dele)
   const mainParts = [];
-  for (const k of MAIN_ORDER) {
+  for (const k of MAIN_ORDER.flatMap(k => k === 'INR' ? ['TP', 'INR'] : [k])) {
     if (!mv[k]) continue;
     if (k === 'BT') { const sub = [mv.BD && `BD ${mv.BD}`, mv.BI && `BI ${mv.BI}`].filter(Boolean); mainParts.push(`BT ${mv.BT}${sub.length ? ` [${sub.join(' | ')}]` : ''}`); continue; }
     if (k === 'CT') { const sub = [mv.HDL && `HDL ${mv.HDL}`, mv.LDL && `LDL ${mv.LDL}`].filter(Boolean); mainParts.push(`CT ${mv.CT}${sub.length ? ` [${sub.join(' | ')}]` : ''}`); continue; }
@@ -1294,10 +1355,12 @@ function labRowLines(r, pontos, typed) {
   const g = vals.gaso;
   if (gasoAt < 0 && g.Lact && !['pH', 'pCO2', 'BIC', 'pO2', 'BE'].some(k => g[k])) { vals.extra.unshift(['Lact', g.Lact]); delete g.Lact; }
   const gp = ['pH', 'pCO2', 'BIC', 'pO2', 'BE', 'Lact'].filter(k => g[k] && !(k === 'pO2' && gType === 'GasoV')).map(k => `${k} ${g[k]}`);
-  if (gp.length) {
-    for (const k of ['Na', 'K']) if (g[k] && !mv[k]) gp.push(`${k} ${g[k]}`);
-    out.push({ t: 'gaso', l: head + gType + ' ' + gp.join(' | ') });
-  } else { for (const k of ['Na', 'K']) if (g[k] && !mv[k]) mainParts.push(`${k} ${g[k]}`); }
+  const side = ['Na', 'K', 'Cl', 'Ca ion', 'Glic', 'Hb', 'Ht'].filter(k => g[k] && !mv[k]).map(k => `${k} ${g[k]}`);
+  if (gp.length) out.push({ t: 'gaso', l: head + gType + ' ' + gp.concat(side).join(' | ') });
+  else if (side.length) { // "gaso" sem pH/pCO2…: os eletrólitos não somem — vão para a linha principal
+    const mi = out.findIndex(x => x.t === 'main');
+    if (mi >= 0) out[mi].l += ' | ' + side.join(' | '); else out.push({ t: 'main', l: head + side.join(' | ') });
+  }
   const u = vals.u1;
   const up = ['Leuco', 'Hem', 'Nitr'].filter(k => u[k]).map(k => `${k} ${u[k]}`);
   if (up.length) out.push({ t: 'u1', l: head + 'U1 ' + up.join(' | ') });
@@ -1529,7 +1592,7 @@ const SEG_SPLIT = [
   [/(?:,|;)\s*(?=drenos?(?:\s*:|\s+\p{L}))/giu],
   [/(?:,|;)\s*(?=(?:toque retal|tr\s*:))/giu],
   [/(?:,|;)\s*(?=(?:pesco[cç]o|t[oó]rax)(?:\s*:|\s+\p{L}))/giu],
-  [/(?:,|;)\s*(?=(?:ostomia|colostomia|ileostomia|gastrostomia)(?:\s*:|\s+\p{L}))/giu]
+  [/(?:,|;|\.)\s*(?=(?:ostomia|colostomia|ileostomia|gastrostomia|sigmoidostomia|transversostomia|jejunostomia|estoma)(?:\s*:|\s+\p{L}))/giu]
 ];
 const GENERAL_TOK = new Set(['beg', 'reg', 'meg', 'lote', 'chaaa', 'loc', 'afebril', 'eupneico', 'eupneica', 'corado', 'corada', 'hidratado', 'hidratada', 'anicterico', 'anicterica', 'acianotico', 'acianotica']);
 function efLines(text, hoje, adm) {
@@ -1541,7 +1604,8 @@ function efLines(text, hoje, adm) {
     const toks = p.split(/\s+/);
     if (toks.length > 1 && toks.every(t => GENERAL_TOK.has(low(t).replace(/[,;.]$/, '')))) p = toks.map(t => t.replace(/[,;.]$/, '')).join(', ');
     p = p.replace(/[;.]+\s*$/, '');
-    p = p.replace(/^(abd(?:ome|omen|ômen)?|abdomem)(\s*:)?\s*/i, (m, a, c) => 'Abdome' + (c || adm ? ': ' : ' '));
+    p = p.replace(/^(abd(?:ome|omen|ômen)?|abdomem)(\s*:)?\s*/i, (m, a, c) => 'Abdome' + (adm ? ': ' : ' '));
+    if (!adm) p = p.replace(/^Abdome (\p{Lu})(\p{Ll})/u, (m, a, b) => 'Abdome ' + a.toLowerCase() + b);
     p = p.replace(/^acv\s*:?\s*/i, 'ACV: ').replace(/^ar\s*:?\s*(?=mv|murm|ra\b|ru[ií]d|estert|sibil|crep|ronc|\p{L})/iu, m => /:/.test(m) || adm ? 'AR: ' : m);
     p = p.replace(/^(ext(?:remidades)?)(\s*:)?\s*/i, (m, a, c) => 'Extremidades' + (c || adm ? ': ' : ' ')).replace(/^neuro(?:l[oó]gico)?(\s*:)?\s*/i, (m, c) => 'Neuro' + (c || adm ? ': ' : ' '));
     if (adm) {
@@ -1558,7 +1622,10 @@ function efStyle(p) {
   p = p.replace(/doloros([oa])\s+leve(mente)?(?![\p{L}])/giu, 'levemente doloros$1').replace(/(?<![\p{L}])peri[\s-]?FO(?![\p{L}])/gu, 'ao redor da FO');
   p = p.replace(/doloros([oa])\s+(?:em|no|na)\s+(?=(?:FID|FIE|HCD|HCE|HD|HE|epig[aá]strio|mesog[aá]strio|hipog[aá]strio|flanco)\b)/gu, 'doloros$1 à palpação de ');
   p = p.replace(/doloros([oa])\s+(?=ao redor)/gu, 'doloros$1 à palpação ');
-  p = p.replace(/(fl[aá]cid[oa]|plano|globoso|distendid[oa]|tenso|depress[ií]vel|escavado)\s+(?=(?:levemente\s+)?(?:doloros|indolor|timp[aâ]nic|maci[cç]))/giu, '$1, ');
+  p = p.replace(/(fl[aá]cid[oa]|plano|globoso|distendid[oa]|tenso|depress[ií]vel|escavado|sim[eé]trico|assim[eé]trico)\s+(?=(?:levemente\s+)?(?:doloros|indolor|timp[aâ]nic|maci[cç]|fl[aá]cid|plano|globoso|sim[eé]tric|assim[eé]tric|depress[ií]vel|distendid|tens[oa]\b))/giu, '$1, ');
+  p = p.replace(/(palpa[cç][aã]o|percuss[aã]o|ausculta)\s+(?=sem\s)/giu, '$1, ');
+  const ST = '(?:corad[oa]|normocorad[oa]|hipocorad[oa]|descorad[oa]|hidratad[oa]|desidratad[oa]|acian[oó]tic[oa]|anict[eé]ric[oa]|ict[eé]ric[oa]|afebril|febril|eupneic[oa]|taquipneic[oa]|l[uú]cid[oa]|orientad[oa]|consciente|contactuante|normotens[oa]|normoc[aá]rdic[oa]|perfundid[oa])';
+  p = p.replace(new RegExp(`(${ST})\\s+(?=${ST}(?![\\p{L}]))`, 'giu'), '$1, ');
   p = p.replace(/([^\s,])\s+(com defesa|sem defesa|com descompress)/giu, '$1, $2');
   if (!/d[ée]bito de .* de aspecto/i.test(p)) p = p.replace(/^(Dreno(?: de [\p{L}]+)?(?: (?:em|no|na) [\p{L}\d]+(?: (?!com\b|de\b|d[ée]bito\b)[\p{L}\d]+)?)?)\s+(?:com\s+)?(?:d[eé]bito\s+(?:de\s+)?)?(\d+(?:[.,]\d+)?)\s*mL\s+(?:de\s+)?(?:aspecto\s+)?([\p{L}-]+(?:[ -][\p{L}-]+)?)$/u, '$1 com débito de $2 mL de aspecto $3');
   return p;
@@ -1625,7 +1692,10 @@ function laudoText(cl, hoje) {
   if (!L.length) return [];
   const joined = squash(L.join(' '));
   const shout = isShout(joined);
-  const typed = shout || fixAccents(joined) !== joined || /^\p{Ll}/u.test(joined);
+  // laudo digitado pela equipe (sem acentos, minúsculo, caixa alta) x laudo oficial colado (fica literal, palavra por palavra)
+  const words = joined.split(/\s+/), fixed = fixAccents(joined).split(/\s+/);
+  const changed = words.filter((w, i) => fixed[i] !== w).length;
+  const typed = shout || (words.length < 25 ? changed > 0 || /^\p{Ll}/u.test(joined) : changed / words.length >= 0.04);
   // junta quebras no meio da frase
   const J = [];
   for (const l of L) {
@@ -1633,8 +1703,10 @@ function laudoText(cl, hoje) {
     if (J.length && (!/[.:;!?)]$/.test(J[J.length - 1]) && /^\p{Ll}/u.test(t))) J[J.length - 1] += ' ' + t;
     else J.push(t);
   }
-  if (!typed) return J.length > 2 ? J.map(t => fixTypos(t)) : [fixTypos(J.join(' '))];
-  let t = J.join(' ');
+  const gap = x => x.replace(/([\p{Ll}\d])\.(?=\p{Lu}\p{Ll})/gu, '$1. '); // "mrT3.Íntimo" → "mrT3. Íntimo" (só o espaço)
+  if (!typed) return J.length > 2 ? J.map(gap) : [gap(J.join(' '))];
+  if (J.length > 2) return J.map(x => { let q = shout ? sentenceCase(x) : x; q = fixAccents(fixTypos(q)); return gap(cap1(units(q))); });
+  let t = gap(J.join(' '));
   if (shout) t = sentenceCase(t);
   t = fixTypos(t); t = fixAccents(t); t = units(t);
   t = t.replace(/(?<![\p{L}])peri\s+(?=\p{Ll}{4,})/gu, 'peri').replace(/(\p{L})\1\1+/gu, '$1$1');
@@ -1679,9 +1751,9 @@ function cleanLaudo(lines) {
 }
 
 /* "- Biópsia de reto (15/10/26): resultado literal" (skill 5.9) */
-function anatomoLines(src, hoje, pontos) {
+function anatomoLines(src, hoje, pontos, fromImg) {
   const out = [];
-  let head = null;
+  let head = fromImg ? { name: 'Biópsia', extra: fromImg.name, date: fromImg.date, result: '' } : null;
   const flush = () => {
     if (!head) return;
     const when = [head.extra, head.date].filter(Boolean).join(', ');
@@ -1701,10 +1773,12 @@ function anatomoLines(src, hoje, pontos) {
       let name = t, after = '';
       if (dt) { name = t.slice(0, dt.index); after = t.slice(dt.index + dt.len); }
       else { const ci = t.indexOf(':'); if (ci > 0) { name = t.slice(0, ci); after = t.slice(ci); } }
-      name = squash(name.replace(/[(\s:,\-–]+$/, '').replace(/^ap\s+(?=d[aeo]s?\s)/i, 'AP '));
       let extra = '';
+      { const op = name.lastIndexOf('('); // já padronizado: "Biópsia (colonoscopia, 16/09/26): …"
+        if (op > 0 && name.indexOf(')', op) < 0) { extra = squash(name.slice(op + 1)).replace(/[,;\s]+$/, ''); name = name.slice(0, op); } }
+      name = squash(name.replace(/[(\s:,\-–]+$/, '').replace(/^ap\s+(?=d[aeo]s?\s)/i, 'AP '));
       after = after.replace(/^\s*\)?\s*/, '');
-      const pm = after.match(/^\(([^)]*)\)\s*/); if (pm) { extra = pm[1]; after = after.slice(pm[0].length); }
+      const pm = after.match(/^\(([^)]*)\)\s*/); if (pm) { extra = extra ? extra + ', ' + pm[1] : pm[1]; after = after.slice(pm[0].length); }
       after = after.replace(/^\s*[:\-–]\s*/, '').replace(/^(?:ap|resultado)\s*[:\-–]\s*/i, '');
       head = { name: cap1(name), date: dt ? dS(dt.o) : '', extra, result: after ? laudoBody(after) : '' };
       continue;
@@ -1718,6 +1792,23 @@ function anatomoLines(src, hoje, pontos) {
   return out;
 }
 const laudoBody = t => { t = squash(t); if (isShout(t)) t = sentenceCase(t); return cap1(fixTypos(t)); };
+/* cultura colada no meio dos labs ("12/12 - Hemoculturas 2/2 com E. coli") vai para a MICROBIOLOGIA */
+const CULT_LINE = /^\s*(?:[-–•*>]+\s*)?(?:\(?\s*(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\s*\)?\s*[:\-–—]?\s*)?((?:hmc|urc|hemoculturas?|uroculturas?|culturas?|cult\.|swab|antibiograma|baar)(?![\p{L}]).*)$/iu;
+function moveCultures(secs) {
+  let mi = null;
+  for (const s of secs.filter(x => x.key === 'LABS')) {
+    const keep = [];
+    for (const l of s.lines) {
+      const t = typeof l === 'string' ? l : (l && l.item) || '';
+      const m = t.match(CULT_LINE);
+      if (!m) { keep.push(l); continue; }
+      if (!mi) { mi = secs.find(x => x.key === 'MICRO'); if (!mi) { mi = { key: 'MICRO', inline: '', lines: [] }; secs.push(mi); } }
+      const nm = m[2].match(/^(\S+(?:\s+de\s+[^\d(:]+?)?)\s*[:\-–—]?\s*(.*)$/u);
+      mi.lines.push(m[1] && nm ? `${nm[1]} (${m[1]}): ${nm[2]}` : m[2]);
+    }
+    s.lines = keep;
+  }
+}
 function microLines(sec, hoje) {
   const out = [];
   for (let l of allText(sec)) {
@@ -1896,7 +1987,7 @@ function cdTitle(q) {
   const orig = m => s.slice(m.index + m[0].length - m[1].length, m.index + m[0].length);
   const nm = x => squash(x).replace(/^(dra?)\.?\s*/i, (y, t) => t + '. ').toUpperCase();
   let m;
-  if ((m = F.match(/CONFORME DISCUTIDO E ORIENTADO POR\s+(.+)$/))) return `# CONDUTA CONFORME DISCUTIDO E ORIENTADO POR ${nm(orig(m))}:`;
+  if ((m = F.match(/CONFORME (?:DISCUTIDO E ORIENTADO|ORIENTADO E DISCUTIDO)\s+(?:POR|COM)\s+(.+)$/))) return `# CONDUTA CONFORME DISCUTIDO E ORIENTADO POR ${nm(orig(m))}:`;
   if ((m = F.match(/DISCUTIDAS?\s+COM\s+PRECEPTORIA\s*[-–—,]?\s*(DRA?\.?\s+.+)$/))) return `# CONDUTA DISCUTIDA COM ${nm(orig(m))}:`;
   if (/DISCUTIDAS?\s+COM\s+PRECEPTORIA/.test(F)) return '# CONDUTA DISCUTIDA COM PRECEPTORIA:';
   if ((m = F.match(/(?:DISCUTIDAS?\s+)?\bCOM\s+(DRA?\.?\s+.+|PRECEPTORIA|PLANTONISTAS?|STAFF)$/))) return `# CONDUTA DISCUTIDA COM ${nm(orig(m))}:`;
@@ -2143,6 +2234,7 @@ function analyze(text, opts) {
   const tipo = opts.tipo && opts.tipo !== 'auto' ? opts.tipo : auto;
   const ic = tipo === 'ic' || tipo === 'icped';
   const ped = tipo === 'ped' || tipo === 'icped';
+  moveCultures(secs);
   const by = k => secs.filter(s => s.key === k);
 
   // EF: admissional x evolução
@@ -2311,7 +2403,8 @@ function analyze(text, opts) {
     if (!ss.length && !fromAP.length) continue;
     if (fromAP.length) pontos.push('Anatomopatológico: resultado escrito como "AP:" no meio dos antecedentes foi para # ANATOMOPATOLÓGICO — confira');
     const src = ss.flatMap(s => allText(s)).concat(fromAP.map(x => 'AP: ' + x));
-    const lines = key === 'ANATOMO' ? anatomoLines(src, hoje, pontos) : src.map(l => {
+    const fromImg = key === 'ANATOMO' ? (ss.find(x => x.fromImg) || {}).fromImg : null;
+    const lines = key === 'ANATOMO' ? anatomoLines(src, hoje, pontos, fromImg) : src.map(l => {
       const b = l.trim();
       return /^[-•*]\s/.test(b) ? '- ' + stripBullet(b) : squash(b);
     });
@@ -2567,6 +2660,7 @@ function update(baseText, dailyText, opts) {
   const pontos = ['Evolução do dia aplicada a este prontuário — confira se é do mesmo paciente.'];
   const dailySplit = dailyText.replace(/([.;])\s+(?=(?:CD|CDS|CONDUTAS?|AO EF|EF|CONTROLES?|CTRL|LABS?|EXAMES|REAVALIA[ÇC][ÃA]O)\s*[:\-–]\s)/gi, '$1\n');
   const { secs, top } = parse(dailySplit, hoje, pontos, 'daily');
+  moveCultures(secs);
   const by = k => secs.filter(x => x.key === k);
   const ic = A.ic;
   const blk = slot => A.blocks.filter(b => b.slot === slot);
@@ -2677,7 +2771,7 @@ const iarow = $('iarow'), prev = $('prev'), hint = $('hint'), foot = $('foot'), 
 const dia = $('dia'), leito = $('leito'), manter = $('manter'), tabBase = $('tab-base'), tabDia = $('tab-dia'), panBase = $('pan-base'), panDia = $('pan-dia'), diaDot = $('diaDot'), vseg = $('vseg');
 const hasDia = () => !!dia.value.trim();
 let want = 'full';
-const AI_URL = 'https://claude.ai/artifact/X2Xkopkz4TfqWzqgFSkaVw', GH_URL = 'https://viniciosjacinto-cmyk.github.io/Marcosveanholi/padroniza-prontuario/', HUB_URL = '../ferramentas/', BUILD = '20261213-1957';
+const AI_URL = 'https://claude.ai/artifact/X2Xkopkz4TfqWzqgFSkaVw', GH_URL = 'https://viniciosjacinto-cmyk.github.io/Marcosveanholi/padroniza-prontuario/', HUB_URL = '../ferramentas/', BUILD = '20261213-2016';
 if (HUB_URL && !/__HUB/.test(HUB_URL) && !document.documentElement.classList.contains('embed')) $('hubLink').hidden = false;
 const iaLink = $('iaLink'), ghRow = $('ghRow'), ghLink = $('ghLink');
 let SKILL = null;
@@ -2954,6 +3048,6 @@ window.addEventListener('ppc-dict', () => { if (!streaming) runLocal(); });
 runLocal();
 }
 </script>
-<script src="../ferramentas/dic-pt.js?v=d72cdde0" async></script>
+<script src="../ferramentas/dic-pt.js?v=c35c9da8" async></script>
 </body>
 </html>

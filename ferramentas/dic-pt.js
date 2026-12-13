@@ -99,7 +99,11 @@ const RT_SUF = [['ante', 'ar'], ['antes', 'ar'], ['ente', 'er'], ['ente', 'ir'],
   ['idos', 'ir'], ['idas', 'ir'], ['ando', 'ar'], ['endo', 'er'], ['indo', 'ir'], ['ou', 'ar'], ['iu', 'ir'], ['eu', 'er'], ['amento', 'ar'], ['avel', 'ar'], ['ivel', 'ir'], ['mente', ''], ['amente', 'o'],
   ['s', ''], ['es', ''], ['as', 'o'], ['os', 'o'], ['a', 'o'], ['oes', 'ao'], ['inho', 'o'], ['inha', 'a'],
   ['a', 'ar'], ['am', 'ar'], ['as', 'ar'], ['o', 'ar'], ['e', 'er'], ['e', 'ir'], ['em', 'er'], ['em', 'ir'], ['o', 'er'], ['o', 'ir'], ['ei', 'ar'], ['ava', 'ar'], ['avam', 'ar'], ['aram', 'ar'], ['ia', 'er'], ['ia', 'ir'], ['iam', 'er'], ['iam', 'ir'], ['amos', 'ar'], ['emos', 'er'], ['imos', 'ir'], ['ar', ''], ['er', ''], ['ir', '']];
+const RT_PRE = ['extra', 'intra', 'peri', 'para', 'retro', 'sub', 'supra', 'infra', 'trans', 'hiper', 'hipo', 'pre', 'pos', 're', 'des', 'anti', 'contra', 'inter', 'multi', 'pluri', 'poli', 'semi', 'pseudo', 'neo', 'micro', 'macro', 'endo', 'exo', 'hemi', 'uni', 'bi', 'tri', 'auto', 'co', 'sobre', 'ultra', 'pan', 'mono', 'oligo', 'neuro', 'gastro', 'entero', 'colo', 'hepato', 'nefro', 'cardio', 'pneumo', 'osteo', 'mio', 'angio', 'linfo', 'hemo', 'tromb', 'video', 'laparo', 'toraco', 'reto', 'ileo', 'jejuno', 'duodeno', 'esofago', 'pielo', 'cisto', 'uro', 'histero', 'colpo', 'mamo'];
 function derivRT(k) {
+  for (const p of RT_PRE) { // prefixo + palavra conhecida ("extramural" = extra + mural): válida
+    if (k.length - p.length >= 4 && k.startsWith(p)) { const x = k.slice(p.length); if (known(x) || CAND.has(x) || PROT.has(x)) return true; }
+  }
   for (const [a, b] of RT_SUF) {
     if (!k.endsWith(a) || k.length - a.length < 3) continue;
     const x = k.slice(0, k.length - a.length) + b;
