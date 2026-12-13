@@ -260,9 +260,11 @@ function mkDate(d, m, y, hoje, mode) {
   }
   return { d, m, Y };
 }
-const dS = o => `${p2(o.d)}/${p2(o.m)}/${String(o.Y).slice(-2)}`;
+const dS = o => o.monthOnly ? `${p2(o.m)}/${o.Y}` : `${p2(o.d)}/${p2(o.m)}/${String(o.Y).slice(-2)}`;
 const dL = o => `${p2(o.d)}/${p2(o.m)}/${o.Y}`;
-const dK = o => o ? o.Y * 10000 + o.m * 100 + o.d : 99999999;
+const dK = o => o ? o.Y * 10000 + o.m * 100 + (o.d || 0) : 99999999;
+const EXT_MARK = '\u0001EXT\u0001';
+const mkMonth = (m, y) => { m = +m; y = +y; return m >= 1 && m <= 12 && y >= 1990 && y <= 2100 ? { d: 0, m, Y: y, monthOnly: true } : null; };
 const DATE_SRC = '(?<![\\d/.,])(\\d{1,2})\\/(\\d{1,2})(?:\\/(\\d{4}|\\d{2}))?(?![\\d/])';
 const HOURS_AFTER = /^\s?(?:h|hs|hrs?|horas?)(?![\p{L}])/iu;
 function findDate(s, hoje) {
@@ -273,6 +275,8 @@ function findDate(s, hoje) {
     const o = mkDate(m[1], m[2], m[3], hoje);
     if (o) return { o, index: m.index, len: m[0].length };
   }
+  const mm = s.match(/(?<![\d/.,])(\d{1,2})\/(\d{4})(?![\d/])/);
+  if (mm) { const o = mkMonth(mm[1], mm[2]); if (o) return { o, index: mm.index, len: mm[0].length }; }
   return null;
 }
 function fixDates(s, hoje, mode) {
@@ -349,8 +353,10 @@ const TYPO = {
   pacietne: 'paciente', paicente: 'paciente', pacinete: 'paciente', flastos: 'flatos', medciação: 'medicação',
   medciacao: 'medicação', cistesctomia: 'cistectomia', apendicetomia: 'apendicectomia', backgorund: 'background',
   prepitações: 'crepitações', prepitacoes: 'crepitações', colecistecomia: 'colecistectomia', laparatomia: 'laparotomia',
-  herniorafia: 'herniorrafia', abdomem: 'abdome', deambulaçao: 'deambulação', evoluçao: 'evolução'
+  herniorafia: 'herniorrafia', abdomem: 'abdome', deambulaçao: 'deambulação', evoluçao: 'evolução',
+  cesaria: 'cesárea', cesarea: 'cesárea', cesarias: 'cesáreas', cesareas: 'cesáreas', exerese: 'exérese', laparatomia_: 'laparotomia'
 };
+delete TYPO.laparatomia_;
 const ACR = {
   fid: 'FID', fie: 'FIE', hcd: 'HCD', hce: 'HCE', fo: 'FO', upa: 'UPA', ubs: 'UBS', ama: 'AMA', ps: 'PS', uti: 'UTI',
   samu: 'SAMU', iot: 'IOT', tc: 'TC', usg: 'USG', rx: 'RX', eda: 'EDA', cpre: 'CPRE', has: 'HAS', dm: 'DM', dm2: 'DM2',
@@ -383,7 +389,7 @@ const SERVICE = new Set(['vlp', 'le', 'dc', 'cpre', 'tqt', 'sng', 'sne', 'svd', 
   'rha', 'mv', 'brnf', 'rcr', 'tcle', 'apa', 'cross', 'tev', 'ubs', 'upa', 'uti', 'ic', 'tc', 'usg', 'rx', 'eda', 'ecg',
   'rnm', 'has', 'dm2', 'dlp', 'icc', 'drc', 'dpoc', 'tep', 'tvp', 'iam', 'avc', 'hgt', 'cc', 'atb', 'pcr', 'cg', 'cm', 'ps']);
 function serviceUpper(s) {
-  return s.replace(/[\p{L}][\p{L}\d]*/gu, w => (w === w.toLowerCase() && SERVICE.has(w)) ? w.toUpperCase() : w);
+  return s.replace(/[\p{L}][\p{L}\d]*/gu, (w, off, str) => (w === w.toLowerCase() && SERVICE.has(w) && !/\d\s?$/.test(str.slice(Math.max(0, off - 2), off))) ? w.toUpperCase() : w);
 }
 const properNames = (s, map) => wordMap(map || PROPER, s, { skipAccented: false });
 
@@ -395,6 +401,8 @@ function expandProse(s) {
   rep(/(^|[^\p{L}])(hj)(?![\p{L}])/giu, 'hoje');
   rep(/(^|[^\p{L}])(qdo)(?![\p{L}])/giu, 'quando');
   rep(/(^|[^\p{L}])(mto)(?![\p{L}])/giu, 'muito');
+  rep(/(^|[^\p{L}])(pra)(?![\p{L}])/giu, 'para');
+  rep(/(^|[^\p{L}])(aprox)\.?(?![\p{L}])/giu, 'aproximadamente');
   s = s.replace(/(^|[\s(])([cC])\/\s*(?=[\p{L}\d])/gu, (m, a, c) => a + (c === 'C' ? 'Com ' : 'com '));
   s = s.replace(/(^|[\s(])([sS])\/\s*(?=[\p{L}\d])/gu, (m, a, c) => a + (c === 'S' ? 'Sem ' : 'sem '));
   s = s.replace(/(^|[\s(])([pP])\/\s*(?=[\p{L}\d])/gu, (m, a, c) => a + (c === 'P' ? 'Para ' : 'para '));
@@ -424,7 +432,37 @@ function units(s) {
     return d + ' ' + U;
   });
   s = s.replace(/(\d)\s*x\s*(?:ao\s+|por\s+|\/\s*)?(?:dia|d)(?![\p{L}])/giu, '$1x/dia');
+  s = s.replace(/(\d)(cp|cps|comp|caps|gts|gotas|amp|puffs?|jatos?)(?![\p{L}])/giu, '$1 $2');
   return s;
+}
+/* lateralidade abreviada depois de estrutura anatômica: "hérnia inguinal E" -> esquerda (gênero pelo substantivo) */
+const LAT_ANAT = 'inguinal|femoral|crural|lombar|axilar|cervical|escrotal|testicular|tor[aá]cic[oa]|mam[aá]ri[oa]|renal|ovarian[oa]|pulmonar|supraclavicular|infraclavicular|gl[uú]te[oa]|popl[ií]te[oa]|il[ií]ac[oa]|subcl[aá]vi[oa]|jugular|car[oó]tid[oa]|hemit[oó]rax|hemiabdome|flanco|hipoc[oô]ndrio|mama|perna|coxa|bra[cç]o|antebra[cç]o|ombro|joelho|tornozelo|m[aã]o|punho|cotovelo|quadril|olho|rim|ov[aá]rio|pulm[aã]o|test[ií]culo|hemiface|membro superior|membro inferior|p[eé]';
+const FEM_W = new Set(['dor', 'regiao', 'mao', 'pele', 'face', 'cor', 'lesao', 'cicatriz', 'fossa', 'bolsa', 'parede', 'base', 'fratura', 'ferida', 'incisao']);
+function genderOf(w) {
+  const k = low(w || '');
+  if (FEM_W.has(k)) return 'f';
+  if (/(oma|ema|grama|dia|mapa)$/.test(k)) return 'm';
+  if (/(a|cao|sao|gem|dade|ite|ise|ase|ose|ura|tude)$/.test(k)) return 'f';
+  return 'm';
+}
+function lateralize(s) {
+  const re = new RegExp(`((?:[\\p{L}]+\\s+){0,3}?)(?<![\\p{L}])(${LAT_ANAT})\\s+([EeDd])(?:(\\s+[eE]\\s+(?=\\p{L}))|(?=\\s*(?:[,.;:)]|$))|(?=\\s+\\(\\d))`, 'gu');
+  return s.replace(re, (m, before, anat, l, conj, off) => {
+    const ws = before.trim().split(/\s+/).filter(w => !/^(de|da|do|em|na|no|a|o|e|regi[aã]o)$/i.test(w));
+    const noun = /^(inguinal|femoral|crural|lombar|axilar|cervical|escrotal|testicular|tor[aá]cic|mam[aá]ri|renal|ovarian|pulmonar|supraclavicular|infraclavicular|gl[uú]te|popl[ií]te|il[ií]ac|subcl[aá]vi|jugular|car[oó]tid)/i.test(anat) ? (/regi[aã]o/i.test(before) ? 'região' : ws[ws.length - 1]) : anat;
+    const g = genderOf(noun);
+    const side = /[eE]/.test(l) ? (g === 'f' ? 'esquerda' : 'esquerdo') : (g === 'f' ? 'direita' : 'direito');
+    return before + anat + ' ' + side + (conj ? ' e ' : '');
+  });
+}
+/* palavra comum em CAIXA ALTA no meio de texto normal ("LE MEDIANA exérese") volta para minúscula; siglas curtas ficam */
+function deShoutWords(s) {
+  if (isShout(s)) return s;
+  return s.replace(/(?<![\p{L}\d])([\p{Lu}]{6,})(?![\p{L}\d])/gu, w => {
+    const k = w.toLowerCase();
+    if (!/[aeiouáéíóúâêôãõ]/.test(k) || ACR[foldA(w).toLowerCase()] || PROPER[foldA(w).toLowerCase()]) return w;
+    return k;
+  });
 }
 const SUFFIX = [[/cao$/, 'ção'], [/coes$/, 'ções'], [/sao$/, 'são'], [/soes$/, 'sões'], [/encia$/, 'ência'], [/encias$/, 'ências'], [/ancia$/, 'ância'], [/ancias$/, 'âncias'],
   [/avel$/, 'ável'], [/aveis$/, 'áveis'], [/ivel$/, 'ível'], [/iveis$/, 'íveis'], [/ario$/, 'ário'], [/arios$/, 'ários'], [/orio$/, 'ório'], [/orios$/, 'órios'], [/oria$/, 'ória'], [/orias$/, 'órias']];
@@ -455,7 +493,7 @@ function fixAccents(s, skip) {
   return S ? S.restore(s, { skip }) : s;
 }
 const SPELL = () => (typeof globalThis !== 'undefined' && globalThis.PPC_SPELL) || null;
-const fixTypos = s => { const S = SPELL(); return wordMap(TYPO, S ? S.joinSplit(s) : s); };
+const fixTypos = (s, o) => { const S = SPELL(); s = wordMap(TYPO, S ? S.joinSplit(s) : s); return S && S.typos ? S.typos(s, o) : s; };
 function sentenceCase(s) {
   let t = s.toLowerCase();
   t = t.replace(/[\p{L}][\p{L}\d]*/gu, w => ACR[w] || w);
@@ -467,8 +505,71 @@ function prose(text, hoje) {
   if (!s) return '';
   if (isShout(s)) s = sentenceCase(s);
   s = expandProse(s); s = fixTypos(s); s = fixAccents(s); s = signs(s); s = units(s); s = fixDates(s, hoje);
-  s = properNames(s);
+  s = properNames(s); s = lateralize(s);
   s = squash(cap1(s));
+  if (!/[.!?:)]$/.test(s)) s += '.';
+  return s;
+}
+/* junta as linhas de um parágrafo: ponto entre frases quando a linha seguinte começa outra frase */
+function joinLines(parts) {
+  let out = '';
+  for (let p of parts) {
+    p = squash(p || ''); if (!p) continue;
+    if (!out) { out = p; continue; }
+    if (/[.!?:;,(]$/.test(out) || isShout(out) || isShout(p) || !/^\p{Lu}/u.test(p) || /^[A-Z]{2,5}\b/.test(p)) out += ' ' + p;
+    else out += '. ' + p;
+  }
+  return out;
+}
+const PROSE_ACR = /(?<![\p{L}\d])(ps|upa|ubs|uti|samu|tc|usg|rx|eda|cpre|fid|fie|hcd|hce|fo|tgi|tgu|iam|avc|ecg|rnm|vlp|hsp|iot|svd|sng|ama)(?![\p{L}\d])/gu;
+/* redação da HPMA/evolução: só forma (pontuação, abreviações, sujeito) */
+const SPEC_PROSE = 'cardiologia|cl[ií]nica m[eé]dica|nefrologia|ortopedia|neurocirurgia|neurologia|pneumologia|gastroenterologia|gastrocirurgia|ginecologia|obstetr[ií]cia|urologia|oncologia|hematologia|infectologia|endocrinologia|geriatria|psiquiatria|pediatria|cirurgia vascular|cirurgia tor[aá]cica|cirurgia pl[aá]stica|cirurgia pedi[aá]trica|cirurgia card[ií]aca|otorrinolaringologia|oftalmologia|dermatologia|reumatologia|hepatologia|coloproctologia|proctologia|mastologia|nutrologia|fisioterapia|nutri[cç][aã]o|servi[cç]o social|psicologia|cuidados paliativos|medicina intensiva|terapia intensiva|anestesiologia|anestesia';
+function capSpecialties(s) {
+  return s.replace(new RegExp(`(\\b(?:pela|pelo|da|do|equipe d[aeo]|com a|a)\\s+)(${SPEC_PROSE})(?![\\p{L}])`, 'giu'), (m, a, sp) => a + sp.split(' ').map(w => /^(d[aeo]|e)$/i.test(w) ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' '));
+}
+function proseStyle(s) {
+  s = s.replace(/ç(ao|oes|oes)\b/g, (m, e) => e === 'ao' ? 'ção' : 'ções').replace(/Ç(AO|OES)\b/g, (m, e) => e === 'AO' ? 'ÇÃO' : 'ÇÕES');
+  s = capSpecialties(s);
+  s = s.replace(/([.!?]\s+)(\p{Ll})/gu, (m, a, b) => a + b.toUpperCase());
+  s = s.replace(/\s*;\s+(?=\p{Lu})/gu, '. ').replace(/\s*;\s*(nega|nego|refere|relata|n[aã]o|sem)\b/giu, (m, w) => '. ' + cap1(w.toLowerCase()));
+  s = s.replace(/([\p{L}\d)%])\s+[-–—]\s+(?=[\p{L}\d])/gu, '$1, ');
+  s = s.replace(/(\d)\s*min(?:s|utos?)?\.?(?![\p{L}])/gu, '$1 minutos');
+  s = s.replace(/([^\s,])\s+sendo\s/gu, '$1, sendo ');
+  s = s.replace(/(^|paciente\s+|que\s+)da entrada\b/giu, (m, a) => a + 'dá entrada');
+  s = s.replace(PROSE_ACR, (m, w) => w === 'ama' && !/\bama\b\s*(?:[-–]|de |\d)/i.test(m) ? m : w.toUpperCase());
+  s = s.replace(/(^|[^\p{L}])po(?=\s+(?:\d{1,2}\/|de\s|d\d|imediato|tardio|tardio))/giu, '$1PO').replace(/(^|[^\p{L}])(em|no|de)\s+po(?![\p{L}])/giu, '$1$2 PO');
+  s = s.replace(/(\p{L}),\s+(h[áa] \d+\s+(?:dias?|horas?|semanas?|meses|m[eê]s|anos?))(?=[\s.,;]|$)/gu, '$1 $2');
+  s = s.replace(/(h[áa] \d+\s+(?:dias?|horas?|semanas?|meses|m[eê]s|anos?))\s+(com piora|com melhora|com in[ií]cio)/giu, '$1, $2');
+  return squash(s);
+}
+const HP_VERB = /^(refere|relata|nega|informa|queixa-se|trazid[oa]|transferid[oa]|encaminhad[oa]|admitid[oa]|d[aá] entrada|deu entrada|procurou|chega|chegou|vem|veio|comparece|compareceu|interna|internad[oa]|v[ií]tima|em po\b|apresenta|apresentou|evolui|evoluiu|iniciou|inicia|realizou|submetid[oa]|sem queixas|acompanhad[oa]|levad[oa]|resgatad[oa]|referenciad[oa])/iu;
+/* evolução: frases por assunto (abertura/estado geral, dor, dieta, diurese/evacuação…), na ordem em que vieram */
+function evolText(lines, hoje) {
+  let s = prose(joinLines(lines.map(l => typeof l === 'string' ? l : (l.item || ''))), hoje);
+  if (!s || s === '.') return s;
+  s = proseStyle(s);
+  s = s.replace(/(\p{L})\s+r\s+(?=\p{L})/gu, '$1 e ');
+  s = s.replace(/\bsem (n[áa]useas?) e (v[ôo]mitos?)\b/giu, 'sem $1 ou $2');
+  s = s.replace(/(^|[.!?]\s+)jejum(?=\s+sem\b)/giu, (m, a) => a + 'Em jejum,').replace(/(^|[.!?]\s+)jejum(?=[.,]|\s*$)/giu, (m, a) => a + 'Em jejum');
+  s = s.replace(/(^|[.!?]\s+)(?:paciente|pcte)\s+(em|no|na)\s+leito/giu, (m, a, b) => a + 'Avalio paciente ' + b.toLowerCase() + ' leito');
+  // frase longa feita de pedaços separados por vírgula: uma frase por assunto
+  const fx = t => t
+    .replace(/^aceitando\s+(bem\s+)?(a\s+)?dieta/iu, (m, b, a) => 'Aceita ' + (b || '') + (a || '') + 'dieta')
+    .replace(/^n[ãa]o evacuou(\s+hoje)?$/iu, 'sem evacuação').replace(/^evacuou(\s+hoje)?$/iu, 'evacuação$1')
+    .replace(/(?<![\p{L}])na FO(?![\p{L}])/gu, 'em ferida operatória');
+  s = s.split(/(?<=[.!?])\s+/).map(sent => {
+    const frags = fragmentize(sent, false).map(f => Object.assign(f, { cat: f.cat === 'geral' || f.cat === 'abertura' ? 'ab' : f.cat }));
+    if (frags.length < 3 || new Set(frags.map(f => f.cat)).size < 3) return sent;
+    return renderFrags(frags.map(f => Object.assign(f, { text: fx(f.text) })));
+  }).join(' ');
+  if (!/[.!?:)]$/.test(s)) s += '.';
+  return s;
+}
+function hpmaText(parts, hoje) {
+  let s = prose(parts.map(p => typeof p === 'string' ? p : '').filter(Boolean).join('\n').split('\n').reduce((acc, l) => joinLines([acc, l]), ''), hoje);
+  if (!s) return '';
+  s = proseStyle(s);
+  if (HP_VERB.test(s)) s = 'Paciente ' + s.charAt(0).toLowerCase() + s.slice(1);
   if (!/[.!?:)]$/.test(s)) s += '.';
   return s;
 }
@@ -479,7 +580,7 @@ function lineText(text, hoje, opts) {
   if (isShout(s) && !opts.keepCase) s = sentenceCase(s);
   s = expandProse(s); s = fixTypos(s);
   if (!opts.noAccents) s = fixAccents(s, opts.accSkip);
-  s = signs(s); s = units(s); s = fixDates(s, hoje, opts.dateMode); s = properNames(s, opts.proper);
+  s = signs(s); s = units(s); s = fixDates(s, hoje, opts.dateMode); s = properNames(s, opts.proper); s = lateralize(s);
   if (opts.service) s = serviceUpper(s);
   return squash(cap1(s));
 }
@@ -497,8 +598,9 @@ const HEADERS = [].concat(
   H('HD', 'abbr', ['HDS', 'H.D.', 'HD']),
   H('HD', 'colon', ['DX']),
   H('ANATOMO', 'word', ['ANATOMOPATOLOGICOS', 'ANATOMOPATOLOGICO', 'ANATOMO-PATOLOGICO', 'ANATOMO PATOLOGICO', 'ANATOMIA PATOLOGICA', 'HISTOPATOLOGICO', 'AP DA PECA']),
-  H('AP', 'word', ['ANTECEDENTES PESSOAIS PATOLOGICOS', 'ANTECEDENTES PESSOAIS', 'ANTECEDENTES PATOLOGICOS', 'ANTECEDENTES MORBIDOS', 'COMORBIDADES']),
-  H('AP', 'abbr', ['AP']),
+  H('AP', 'word', ['ANTECEDENTES PESSOAIS PATOLOGICOS', 'ANTECEDENTES PESSOAIS', 'ANTECEDENTES PATOLOGICOS', 'ANTECEDENTES MORBIDOS', 'COMORBIDADES',
+    'HISTORIA PATOLOGICA PREGRESSA', 'HISTORIA MORBIDA PREGRESSA', 'HISTORIA PREGRESSA']),
+  H('AP', 'abbr', ['AP', 'HPP', 'HMP', 'H.P.P.', 'H.M.P.']),
   H('MUC', 'word', ['MEDICACOES DE USO CONTINUO', 'MEDICACOES EM USO', 'MEDICAMENTOS DE USO CONTINUO', 'MEDICAMENTOS EM USO', 'MEDICACOES', 'MEDICAMENTOS', 'MEDICACAO', 'USO CONTINUO', 'EM USO']),
   H('MUC', 'abbr', ['MUC']),
   H('MUC', 'colon', ['MEDS', 'MED', 'USO']),
@@ -516,7 +618,9 @@ const HEADERS = [].concat(
   H('APF', 'colon', ['APF']),
   H('APP', 'colon', ['APP']),
   H('EF_ADM', 'word', ['EXAME FISICO ADMISSIONAL', 'EXAME FISICO DE ADMISSAO', 'EXAME FISICO INICIAL', 'EXAME FISICO DE ENTRADA']),
-  H('EF_ADM', 'abbr', ['EF ADMISSIONAL', 'EF DE ADMISSAO', 'EF ADM', 'EF INICIAL']),
+  H('EF_ADM', 'abbr', ['EF ADMISSIONAL', 'EF DE ADMISSAO', 'EF ADM', 'EF INICIAL', 'EX. FISICO ADMISSIONAL', 'EX FISICO ADMISSIONAL',
+    'EX. FISICO DE ADMISSAO', 'EX FISICO DE ADMISSAO', 'EX. FISICO INICIAL', 'EX FISICO INICIAL']),
+  H('EF', 'abbr', ['EX. FISICO', 'EX FISICO', 'EXAME FISICO GERAL']),
   H('EF_AMB', 'word', ['EXAME FISICO AMBULATORIAL']),
   H('EF_AMB', 'abbr', ['EF AMBULATORIAL']),
   H('EF_EV', 'word', ['AO EXAME FISICO', 'AO EXAME']),
@@ -528,6 +632,8 @@ const HEADERS = [].concat(
   H('IMG', 'word', ['EXAMES DE IMAGEM', 'EXAMES DE IMAGENS', 'IMAGENS', 'IMAGEM', 'RADIOLOGIA']),
   H('LABS', 'word', ['EXAMES LABORATORIAIS', 'EXAMES LAB', 'LABORATORIAIS', 'LABORATORIO', 'EXAMES DE ENTRADA', 'EXAMES COMPLEMENTARES', 'EXAMES']),
   H('LABS', 'abbr', ['LABS', 'LAB']),
+  H('LABS_EXT', 'word', ['EXAMES EXTERNOS', 'EXAMES DE FORA', 'EXAMES DA ORIGEM', 'EXAMES DE ORIGEM', 'EXAMES TRAZIDOS', 'EXAMES DA UPA', 'LABORATORIAIS EXTERNOS']),
+  H('LABS_EXT', 'abbr', ['TRAZ EXAMES', 'TRAZ EXAME', 'TRAZ EXS', 'TRAZ EX', 'EXS EXTERNOS', 'LABS EXTERNOS', 'LAB EXTERNO', 'TRAZ LABS']),
   H('MICRO', 'word', ['MICROBIOLOGIA', 'CULTURAS', 'SOROLOGIAS']),
   H('MICRO', 'colon', ['MICRO']),
   H('INTRAOP', 'word', ['RELATO DE INTRAOPERATORIO', 'RELATO DE INTRA-OP', 'RELATO DE INTRAOP', 'ACHADOS INTRAOPERATORIOS', 'ACHADOS INTRA-OPERATORIOS', 'INTRAOPERATORIO', 'INVENTARIO DA CAVIDADE']),
@@ -552,10 +658,28 @@ const NOROUTE = new Set(['HD', 'HPMA', 'QP', 'EVOL', 'REAVAL', 'RECONV', 'CD', '
 const STRICT = new Set(['HD', 'AVAL', 'IMG', 'INTRAOP', 'ANATOMO', 'FASTHUG', 'OTHER']);
 const CD_QUAL_CUE = /(?:^|\s)(?:C\/|COM|POR|CONFORME|DISCUTID|ORIENTAD|PRECEPTOR|DRA?\.?\s|PLANTONIST|STAFF|\()/;
 
+function fuzzyHeader(line, FR, rest, ctx, hash, bullet) {
+  const ci = FR.indexOf(':');
+  const title = (ci >= 0 ? FR.slice(0, ci) : FR.replace(/#\s*$/, '')).replace(/[\s.#]+$/, '').trim();
+  if (title.length < 6 || title.length > 40 || /\d/.test(title)) return null;
+  let best = null;
+  for (const d of HEADERS) {
+    if (d.alt.length < 6 || d.kind === 'apctx') continue;
+    const max = d.alt.length >= 12 ? 2 : 1;
+    const dd = editDist(title, d.alt, max);
+    if (dd > 0 && dd <= max && (!best || dd < best.dd || (dd === best.dd && d.alt.length > best.d.alt.length))) best = { d, dd };
+  }
+  if (!best) return null;
+  const inline = ci >= 0 ? rest.slice(ci + 1).replace(/^\s+/, '').replace(/\s*#\s*$/, '') : '';
+  const form = inline ? 'colon' : 'end';
+  if (!acceptHeader(best.d, form, ctx, hash, bullet)) return null;
+  return { key: best.d.key, alt: best.d.alt, form, qualifier: '', inline, hash, fuzzy: true };
+}
 function matchHeader(line, F, ctx) {
   const lead = line.match(/^(\s*)(#+\s*)?([-–—•·*▪]\s+)?/);
   const hash = !!lead[2], bullet = !!lead[3];
   const rest = line.slice(lead[0].length), FR = F.slice(lead[0].length);
+  const titleLine = hash || /^[^:]{6,40}:/.test(FR);
   for (const d of HEADERS) {
     if (!FR.startsWith(d.alt)) continue;
     const nx = FR.charAt(d.alt.length);
@@ -570,9 +694,15 @@ function matchHeader(line, F, ctx) {
     }
     else if (/^\s+\S/.test(afterF)) { form = 'weak'; inline = after.trim(); }
     if (!form) continue;
+    if (form === 'weak' && titleLine) { const fz = fuzzyHeader(line, FR, rest, ctx, hash, bullet); if (fz) return fz; }
+    if (form === 'weak' && hash && /^[^:\d]{1,30}:\s*$/.test(afterF)) {
+      if (d.key === 'CD' && /^(CONDUTAS?|CD)$/.test(d.alt)) { form = 'qual'; qualifier = after.replace(/:\s*$/, '').trim(); inline = ''; }
+      else break;
+    }
     if (!acceptHeader(d, form, ctx, hash, bullet)) return null;
     return { key: d.key, alt: d.alt, form, qualifier, inline: inline.replace(/\s*#\s*$/, ''), hash };
   }
+  if (titleLine && !bullet) { const fz = fuzzyHeader(line, FR, rest, ctx, hash, bullet); if (fz) return fz; }
   if (hash && !bullet) {
     const t = rest.replace(/#\s*$/, '');
     const m = t.match(/^([^:]{1,60}):\s?(.*)$/);
@@ -603,14 +733,32 @@ function acceptHeader(d, form, ctx, hash, bullet) {
   return true;
 }
 function matchCab(F) {
-  const t = F.replace(/^[#\s*]+|[#\s*]+$/g, '').replace(/\s+/g, ' ');
-  if (/^(PS|PRONTO[ -]?SOCORRO)( (DE|DA))? (CIRURGIA GERAL|CIRURGIA|CG)$/.test(t)) return 'ps';
-  if (/^(CG|CIRURGIA GERAL) ?[-–—]? ?(ENFERMARIA|ENF)$|^(ENFERMARIA|ENF) (DA |DE )?(CG|CIRURGIA GERAL)$|^CG$/.test(t)) return 'enf';
+  const t = F.replace(/^[#\s*=]+|[#\s*=:]+$/g, '').replace(/\s+/g, ' ');
+  const CGX = '(?:CIRURGIA GERAL|CIRURGIA|CG)', PSX = '(?:PS|P\\.S\\.?|PRONTO[ -]?SOCORRO|PRONTO ATENDIMENTO|EMERGENCIA|DECISORIA)';
+  if (new RegExp(`^${PSX}(?: (?:DE|DA))? ${CGX}$|^${CGX} ?[-–—/]? ?(?:DO |NO |DE |DA )?${PSX}$`).test(t)) return 'ps';
+  if (/^(CG|CIRURGIA GERAL) ?[-–—]? ?(ENFERMARIA|ENF)$|^(ENFERMARIA|ENF) (DA |DE )?(CG|CIRURGIA GERAL)$/.test(t)) return 'enf';
   if (/^(CIRURGIA GERAL|CG) ?[-–—] ?INTERCONSULTA$|^INTERCONSULTA ?[-–—]? ?(DA )?(CIRURGIA GERAL|CG)$/.test(t)) return 'ic';
   if (/^INTERCONSULTA ?[-–—]? ?(DA )?CIRURGIA PEDIATRICA$|^CIRURGIA PEDIATRICA ?[-–—] ?INTERCONSULTA$/.test(t)) return 'icped';
   if (/^CIRURGIA PEDIATRICA$/.test(t)) return 'ped';
-  if (/^CIRURGIA GERAL$/.test(t)) return 'enf';
+  if (/^CIRURGIA GERAL$|^CG$/.test(t)) return 'enfw'; // título genérico: o conteúdo decide (PS x enfermaria)
   return null;
+}
+/* distância de edição com transposição (Damerau restrita), com corte em max */
+function editDist(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  const n = a.length, m = b.length;
+  let pp = null, p = Array.from({ length: m + 1 }, (_, j) => j);
+  for (let i = 1; i <= n; i++) {
+    const c = [i]; let best = i;
+    for (let j = 1; j <= m; j++) {
+      let v = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (pp && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, pp[j - 2] + 1);
+      c.push(v); if (v < best) best = v;
+    }
+    if (best > max) return max + 1;
+    pp = p; p = c;
+  }
+  return p[m];
 }
 
 /* ================= roteadores de conteúdo ================= */
@@ -622,11 +770,11 @@ function isLabRow(F) {
   if (n >= 3 || (DATE_LEAD.test(F) && n >= 2)) return true;
   return /^\s*[-•*]?\s*(?:\(?\d{1,2}\/\d{1,2}[^:]{0,30}:\s*)?(?:GASO\w*|GASOMETRIA\w*|U1|URINA (?:TIPO )?(?:1|I)|EAS)(?![A-Z0-9])/.test(F) && n >= 1;
 }
-const IMG_MOD = /^\s*(?:[-•*>]\s*)*(TC|TCAR|ANGIO-?TC|ANGIOTOMOGRAFIA|TOMOGRAFIA|USG|US|ULTRASSOM|ULTRASSONOGRAFIA|ECOGRAFIA|DOPPLER|DUPLEX|RX|RAIO[- ]?X|RADIOGRAFIA|RNM|RMN|RM|RESSONANCIA|COLANGIO-?RM|COLANGIORRESSONANCIA|COLANGIORM|EDA|ENDOSCOPIA|COLONOSCOPIA|COLONO|RETOSSIGMOIDOSCOPIA|CPRE|CATETERISMO|CATE|ARTERIOGRAFIA|ANGIOGRAFIA|ECOCARDIOGRAMA|ECOTT|ECOTE|MAMOGRAFIA|MMG|PET-?CT|CINTILOGRAFIA|ESOFAGOGRAMA|SEED|TRANSITO INTESTINAL|ENEMA OPACO|FISTULOGRAFIA|E-?FAST|DENSITOMETRIA|CISTOGRAFIA|URETROCISTOGRAFIA|URO-?TC|ANGIO-?RM)(?![A-Z0-9])/;
+const IMG_MOD = /^\s*(?:[-•*>]\s*)*(TC|TCAR|ANGIO-?TC|ANGIOTOMOGRAFIA|TOMOGRAFIA|USG|US|ULTRASSOM|ULTRASSONOGRAFIA|ECOGRAFIA|DOPPLER|DUPLEX|RX|RAIO[- ]?X|RADIOGRAFIA|RNM|RMN|RM|RESSONANCIA|COLANGIO-?RM|COLANGIORRESSONANCIA|COLANGIORM|EDA|ENDOSCOPIA|COLONOSCOPIA|COLONO|RETOSSIGMOIDOSCOPIA|CPRE|CATETERISMO|CATE|ARTERIOGRAFIA|ANGIOGRAFIA|ECOCARDIOGRAMA|ECOTT|ECOTE|ECG|ELETROCARDIOGRAMA|MAMOGRAFIA|MMG|PET-?CT|CINTILOGRAFIA|ESOFAGOGRAMA|SEED|TRANSITO INTESTINAL|ENEMA OPACO|FISTULOGRAFIA|E-?FAST|DENSITOMETRIA|CISTOGRAFIA|URETROCISTOGRAFIA|URO-?TC|ANGIO-?RM)(?![A-Z0-9])/;
 function isImgItem(F) {
   const m = F.match(IMG_MOD); if (!m) return false;
   const rest = F.slice(m[0].length, m[0].length + 110);
-  return /\d{1,2}\/\d{1,2}/.test(rest) || /^[^:]{0,60}:/.test(rest) || /SEM LAUDO|IMPRESSAO DA/.test(rest);
+  return /\d{1,2}\/\d{1,2}/.test(rest) || /^[^:]{0,60}:/.test(rest) || /SEM LAUDO|IMPRESSAO (?:DA )?(?:EQUIPE|CIRURGIA|CG)/.test(rest);
 }
 const MICRO_LEAD = /^\s*(?:[-•*]\s*)*(HMC|URC|HEMOCULTURAS?|UROCULTURAS?|CULTURAS?|CULT|SWAB|PONTA DE CATETER|ANTIBIOGRAMA|SOROLOGIAS?|BAAR|GENE ?XPERT|PAINEL (?:VIRAL|RESPIRATORIO)|HIV|VDRL|HBSAG|ANTI-?HCV|ANTI-?HIV|COVID|SARS-?COV-?2|INFLUENZA|VSR)(?![A-Z0-9])/;
 const SERO = /(?<![A-Z0-9])(HIV|VDRL|HBSAG|ANTI-?HCV|ANTI-?HBS|ANTI-?HBC|ANTI-?HIV|COVID|SARS-?COV-?2|INFLUENZA|VSR|SIFILIS)(?![A-Z0-9])/;
@@ -689,11 +837,16 @@ const KEEP_GARBAGE = /^\s*(?:edited|editado|editada|edição)\b.*$|^\s*(?:close|
 const PLACEHOLDER = /\[\s*a confirmar\s*\]|\[\s*\?+\s*\]|\?{3,}|(?<![\p{L}\d])XX+(?![\p{L}\d])|\[\s*\]/giu;
 
 /* ================= parse ================= */
+const COMORB_HEAD = /^(?:HAS|DM\s?[12I]?|DLP|ICC|ICFER|IC\b|DRC|IRC|DPOC|FA\b|ASMA|HIPOTIREOIDISMO|HIPERTIREOIDISMO|EPILEPSIA|AVCI?\b|AVE\b|IAM\b|DAC\b|HPB|HIV|HCV|HBV|CIRROSE|OBESIDADE|DEPRESSAO|ANSIEDADE|ARTRITE|LES\b|NEGA COMORBIDADES|SEM COMORBIDADES)(?![A-Z])/;
+const EF_CUE = /^\s*(?:[-•*]\s*)?(?:BEG|REG|MEG|LOTE|LOC\b|CHAA+E?|AAA\b|CORAD[OA]S?\b|DESCORAD|HIDRATAD|DESIDRATAD|ACIANOTIC|ANICTERIC|ICTERIC|EUPNEIC|ABD(?:OME|OMEN)?\b|ABDOMEM|ACV\b|AR\s*:|MV\b|MV\s*\+|BRNF|RCR\b|FLACID|GLASGOW|PUPILAS|EXTREMIDADES|MMII\b|CERVICAL\b|PESCOCO\b|OROFARINGE|TOQUE RETAL|AO EXAME|ECG\s*\d|ECGL)/;
+const KEEP_TODO = (line, F) => /^\s*[⭕⏳✅☑✔❌🔴🟢🟡🟠]/u.test(line) || (F.length < 90 && /^\s*[O○◯]\s+\p{L}+(?:AR|ER|IR|OR)(?![\p{L}])/u.test(F));
+const PROSE_SECS = new Set(['HPMA', 'EVOL', 'REAVAL', 'RECONV', 'QP', 'HD']);
 function parse(text, hoje, pontos, mode) {
   const lines = text.replace(/\r\n?/g, '\n').normalize('NFC').split('\n');
-  const secs = [], top = { keep: [], sep: [], unclassified: [], cab: null };
+  const secs = [], top = { keep: [], sep: [], unclassified: [], cab: null, daily: [] };
   let cur = null, started = false, keepMode = false;
   const push = s => { s.idx = secs.length; secs.push(s); cur = s; started = true; return s; };
+  const addLine = (l) => { cur.lines.push(l); cur.blank = false; };
   for (let i = 0; i < lines.length; i++) {
     let line = lines[i].replace(/\s+$/, '');
     if (KEEP_GARBAGE.test(line)) continue;
@@ -706,26 +859,50 @@ function parse(text, hoje, pontos, mode) {
     PLACEHOLDER.lastIndex = 0;
     if (!line.trim()) { if (cur) cur.blank = true; continue; }
     const F = foldA(line);
-    if (!started && /^\s*={3,}\s*$/.test(line)) { top.sep.push(line); continue; }
+    if (!started && /^\s*={3,}\s*$/.test(line)) {
+      // texto solto acima do separador = anotações do dia (evolução nova), não vai para o topo
+      if (top.unclassified.length && mode !== 'daily') { top.daily.push(...top.unclassified); top.unclassified = []; }
+      else top.sep.push(line);
+      continue;
+    }
     const cab = matchCab(F);
-    if (cab) { if (!top.cab) top.cab = cab; started = true; keepMode = false; cur = null; continue; }
-    if (mode !== 'daily' && !started && (keepMode ? isKeepCont(line, F) || isKeepTitle(line, F) : (isKeepTitle(line, F) || KEEP_HEAD.test(F)))) {
+    if (cab) { if (!top.cab || top.cab === 'enfw') top.cab = cab; started = true; keepMode = false; cur = null; continue; }
+    if (mode !== 'daily' && !started && (keepMode ? isKeepCont(line, F) || isKeepTitle(line, F) : (isKeepTitle(line, F) || KEEP_HEAD.test(F) || KEEP_TODO(line, F)))) {
       if (!matchHeader(line, F, 'TOP')) { top.keep.push(line); keepMode = true; continue; }
     }
     const ctx = cur ? cur.key : 'TOP';
-    const h = matchHeader(line, F, ctx);
+    let h = matchHeader(line, F, ctx);
+    if (h && h.key === 'OTHER') {
+      // "# texto" que é conteúdo, não título
+      const body = squash(line.replace(/^\s*#+\s*/, '').replace(/\s*#+\s*$/, ''));
+      const BF = foldA(body);
+      const nw = body.split(/\s+/).length;
+      if (COMORB_HEAD.test(BF) && !/^[^:(]{1,40}:/.test(body)) {
+        if (cur && APFAM.has(cur.key)) addLine(body);
+        else push({ key: 'AP', alt: 'AP', form: 'end', qualifier: '', inline: '', lines: [body], hashContent: true });
+        continue;
+      }
+      if ((cur && PROSE_SECS.has(cur.key) && !cur.inline && !cur.lines.length) || (nw >= 7 && !/^[^:]{1,40}:/.test(body))) {
+        if (cur) addLine(body); else top.unclassified.push(body);
+        continue;
+      }
+    }
+    if (h && h.key === 'LABS' && cur && cur.key === 'LABS' && h.form !== 'end' && cur.ext) { addLine(line); continue; }
     if (h) {
       let inl = h.inline || '';
       if (h.form === 'date' && ['EVOL', 'REAVAL', 'RECONV', 'CD'].includes(h.key)) inl = inl.replace(/^\(?\s*\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\s*\)?\s*[:\-–—]?\s*/, '');
-      const s = push({ key: h.key, alt: h.alt, form: h.form, qualifier: h.qualifier, title: h.title, inline: inl, lines: [] });
+      const ext = h.key === 'LABS_EXT';
+      const s = push({ key: ext ? 'LABS' : h.key, alt: h.alt, form: h.form, qualifier: h.qualifier, title: h.title, inline: inl, lines: [], ext });
+      if (h.fuzzy) pontos.push(`Título "${squash(line.replace(/^\s*#+\s*/, '').replace(/:.*$/, ''))}" lido como ${TITLES[s.key] ? TITLES[s.key].replace(/^# |:$/g, '') : s.key}`);
       if (h.key === 'TRAUMAX') { s.key = 'TRAUMA'; s.lines.push({ xlabel: squash(line.replace(/^\s*#*\s*/, '').replace(/:\s*$/, '')) }); s.inline = ''; if (h.inline) s.lines.push(h.inline); }
       continue;
     }
     const tl = F.match(TRAUMA_LETTER);
-    if (mode !== 'daily' && tl && ctx !== 'TRAUMA' && (tl[1] === 'I' || tl[1] === 'X') && !['CD', 'EVOL', 'HPMA', 'HD', 'FASTHUG', 'AVAL', 'IMG', 'REAVAL', 'RECONV', 'OTHER'].includes(ctx)) {
+    if (mode !== 'daily' && tl && ctx !== 'TRAUMA' && (tl[1] === 'I' || tl[1] === 'X')) {
       let n = 0;
-      for (let j = i; j < Math.min(lines.length, i + 6); j++) if (TRAUMA_LETTER.test(foldA(lines[j] || ''))) n++;
-      if (n >= 3) { push({ key: 'TRAUMA', inline: '', lines: [line] }); continue; }
+      for (let j = i; j < Math.min(lines.length, i + 8); j++) if (TRAUMA_LETTER.test(foldA(lines[j] || ''))) n++;
+      const strict = ['CD', 'EVOL', 'HPMA', 'HD', 'FASTHUG', 'AVAL', 'IMG', 'REAVAL', 'RECONV', 'OTHER'].includes(ctx);
+      if (n >= (strict ? 6 : 3)) { push({ key: 'TRAUMA', inline: '', lines: [line] }); continue; }
     }
     if (!NOROUTE.has(ctx) && ctx !== 'LABS' && /^\s*\(?\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\)?\s*:?\s*$/.test(F)) {
       let nx = i + 1; while (nx < lines.length && !lines[nx].trim()) nx++;
@@ -733,11 +910,29 @@ function parse(text, hoje, pontos, mode) {
     }
     if (!NOROUTE.has(ctx)) {
       const r = routeLine(F, ctx, mode);
-      if (r && r === 'IMG' && ctx === 'IMG') { cur.lines.push({ item: line }); continue; }
+      if (r && r === 'IMG' && ctx === 'IMG') { addLine({ item: line }); continue; }
       if (r && r !== ctx && !(r === 'SSVV' && ctx === 'EF_ADM')) { push({ key: r, inline: '', lines: [r === 'IMG' ? { item: line } : line] }); continue; }
     }
+    if (mode !== 'daily' && (ctx === 'TOP' || APFAM.has(ctx) || ctx === 'HPMA') && /^\s*(?:[-•*]\s*)?(?:AVALIO|REAVALIO)\s/.test(F)) {
+      push({ key: 'EVOL', inline: '', lines: [line], routed: true }); continue;
+    }
+    if (mode !== 'daily' && (ctx === 'HPMA' || ctx === 'QP' || (ctx === 'EVOL' && cur.routed)) && (cur.inline || cur.lines.length)) {
+      // linha estruturada depois do parágrafo da HPMA: exame, laudo, antecedente — não é história
+      const r = routeLine(F, 'TOP', mode);
+      if (r && ['IMG', 'LABS', 'MICRO', 'ATB', 'CTRL'].includes(r)) { push({ key: r, inline: '', lines: [r === 'IMG' ? { item: line } : line] }); continue; }
+      const nw = squash(line).split(/\s+/).length;
+      if (EF_CUE.test(F) && nw <= 25 && !/^\s*(?:[-•*]\s*)?(?:NEGA|SEM)\b/.test(F)) { push({ key: 'EF', inline: '', lines: [line], routed: true }); continue; }
+      if (isApListLine(line)) { push({ key: 'AP', alt: 'AP', form: 'end', qualifier: '', inline: '', lines: [line], routed: true }); continue; }
+    }
+    if (mode !== 'daily' && (ctx === 'TOP' || APFAM.has(ctx)) && EF_CUE.test(F) && !/^\s*(?:[-•*]\s*)?(?:NEGA|SEM)\b/.test(F)) {
+      push({ key: 'EF', inline: '', lines: [line], routed: true }); continue;
+    }
+    if (mode !== 'daily' && ctx === 'HD' && cur.blank && !secs.some(s => s.key === 'HPMA')) {
+      const w = squash(line).split(/\s+/).length;
+      if (w >= 10 && /[.!?]\s|[.!?]$/.test(line.trim()) && !/^\s*(?:[-–>•*]|>>)/.test(line)) { push({ key: 'HPMA', inline: '', lines: [line], routed: true }); pontos.push('HPMA: parágrafo sem título depois do HD tratado como HPMA — confira'); continue; }
+    }
     if (!cur) { top.unclassified.push(line); continue; }
-    cur.lines.push(line);
+    addLine(line);
   }
   return { secs, top };
 }
@@ -756,12 +951,12 @@ const LAB_ALIASES = [
   ['TTPA', 'ttpa|kptt|aptt'], ['Fibrinog', 'fibrinogenio|fibrinog|fib'],
   ['pH', 'ph'], ['pCO2', 'paco2|pco2'], ['pO2', 'pao2|po2'], ['BIC', 'bicarbonato|hco3|bica|bic'], ['BE', 'base excess|bee|be'],
   ['Lact', 'lactato|lact|lac'], ['SatG', 'sato2|sat'],
-  ['Troponina', 'troponina|tropo|trop|tnc|tni|tnt'], ['CKMB', 'ck-mb|ck mb|ckmb'], ['CPK', 'ck total|cpk|ck'],
+  ['Troponina', 'troponina|tropo|trop|tnc|tni|tnt'], ['CKMB', 'ck-mb|ck mb|ckmb'], ['CPK', 'cpk'], ['CK', 'ck total|ck'],
   ['HbA1c', 'hemoglobina glicada|hb glicada|hba1c|a1c'], ['Beta-HCG', 'beta-hcg|beta hcg|betahcg|b-hcg|bhcg'], ['CEA', 'cea'],
   ['CA 19-9', 'ca 19-9|ca19-9|ca 19 9'], ['CA 125', 'ca 125|ca125'], ['AFP', 'alfafetoproteina|alfa-fetoproteina|afp'], ['PSA', 'psa'],
   ['LDH', 'ldh|dhl'], ['Procalcitonina', 'procalcitonina'], ['D-dímero', 'd-dimero|d dimero|ddimero'], ['BNP', 'nt-pro-bnp|ntprobnp|bnp'],
   ['TSH', 'tsh'], ['T4L', 't4 livre|t4l'], ['Ferritina', 'ferritina'], ['Ácido úrico', 'acido urico|ac urico'], ['Amônia', 'amonia'],
-  ['Nitr', 'nitritos?|nitr'], ['Hem', 'hemacias|eritrocitos|hem']
+  ['Nitr', 'nitritos?|nitr'], ['Hem', 'hemacias|hemacia|eritrocitos|hem']
 ];
 const LAB_ALT = [];
 for (const [k, a] of LAB_ALIASES) for (const s of a.split('|')) LAB_ALT.push([s, k]);
@@ -791,7 +986,7 @@ function labRewrite(text, re, fn) {
 }
 const isRatioName = n => /^(r|rel|relacao)$/.test(n);
 function labPairs(text) {
-  let t = text;
+  let t = text.replace(/(?<![\p{L}\d])(TGO|AST)\s*\/\s*P(?![\p{L}\d])/giu, '$1/TGP').replace(/(?<![\p{L}\d])(BT)\s*\/\s*D(?![\p{L}\d])/giu, '$1/BD');
   // "Hb/Ht 12,6/37,7" -> "hb 12,6 | ht 37,7"; "AP/INR 79%/1,17" -> "tap 79% | inr 1,17"; "TTPA/R 35,1/1,05" -> "ttpa 35,1 (R 1,05)"
   t = labRewrite(t, LAB_PAIRS_RE, m => {
     const names = [m[1], m[2], m[3]].filter(Boolean).map(n => n.replace(/\s+/g, ' '));
@@ -831,7 +1026,8 @@ function fmtN(n, maxDec) {
 const thouDots = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 function fmtLabVal(key, pre, raw, milk, pct) {
   const o = numOf(raw, key);
-  pre = pre ? (pre === '-' ? '-' : pre.replace(/\s+/g, '') + ' ') : '';
+  pre = pre ? (pre === '-' ? (key === 'BE' ? '-' : '') : pre.replace(/\s+/g, '') + ' ') : '';
+  if (pct && !['TP', 'SatG', 'Lact', 'HbA1c'].includes(key) && MAIN_ORDER.includes(key)) pct = false;
   if (!o) return pre + raw;
   if (key === 'Leuco') {
     let n = o.n;
@@ -883,15 +1079,21 @@ function labRows(sec, hoje, pontos) {
   for (const l of sec.lines) raw.push(typeof l === 'string' ? l : (l.item || ''));
   const rows = [];
   let curRow = null;
+  const LAB_LABEL = /^(?:lab(?:s|oratorio|oratoriais|oratorial)?|exames?(?:\s+(?:laboratoriais|de sangue|externos?))?|sangue|bioqu[ií]mica|hemograma|bioquimica)\s*:?\s*/i;
   for (let line of raw) {
-    line = line.replace(/^\s*[-•*]\s*/, '').trim();
+    let ext = false;
+    if (line.startsWith(EXT_MARK)) { ext = true; line = line.slice(EXT_MARK.length); }
+    line = line.replace(/^\s*(?:[-–—•*>]+\s*)+/, '').trim();
     if (!line) continue;
+    if (/^(?:lab(?:s|oratorio|oratoriais)?|exames?(?:\s+laboratoriais)?|sangue|bioqu[ií]mica|hemograma|urina|gasometria)\s*:?\s*$/i.test(foldA(line).toLowerCase())) continue; // rótulo sem valores
+    { const lm = line.match(LAB_LABEL); if (lm && /^\(?\s*\d{1,2}\/\d{1,4}/.test(line.slice(lm[0].length))) line = line.slice(lm[0].length); }
     let L = low(line);
     const kw = L.match(/^(gaso\w*(?:\s+(?:a|v|art\w*|ven\w*))?|gasometria\s+\w+|u1|urina\s+(?:tipo\s+)?(?:1|i)|eas)\s*\(?\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?\s*\)?\s*[:\-–—]?\s*/);
     if (kw) { line = line.slice(kw.index + kw[0].length - (kw[0].length), kw.index + kw[1].length) + ' ' + line.slice(kw[0].length); line = `${kw[2]}/${kw[3]}${kw[4] ? '/' + kw[4] : ''}: ` + line; L = low(line); }
-    const lead = L.match(/^\(?\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?\s*\)?/);
+    const leadM = L.match(/^\(?\s*(\d{1,2})\/(\d{4})\s*\)?(?![\d/])/);
+    const lead = leadM || L.match(/^\(?\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?\s*\)?/);
     if (lead) {
-      const o = mkDate(lead[1], lead[2], lead[3], hoje);
+      const o = leadM ? mkMonth(leadM[1], leadM[2]) : mkDate(lead[1], lead[2], lead[3], hoje);
       let rest = line.slice(lead[0].length);
       let extra = '';
       const par = rest.match(/^\s*\(([^)]*)\)/);
@@ -900,7 +1102,7 @@ function labRows(sec, hoje, pontos) {
       if (tm && !extra) { extra = `${p2(tm[1])}h${tm[2]}`; rest = rest.slice(tm[0].length); }
       else if (extra && /^\s*\d{1,2}[h:]\d{2}\s*$/.test(extra)) extra = extra.replace(/^\s*(\d{1,2})[h:](\d{2})\s*$/, (m, a, b) => `${p2(a)}h${b}`);
       rest = rest.replace(/^\s*[:\-–—]\s*/, '');
-      curRow = { o, extra, text: rest };
+      curRow = { o, extra, text: rest, ext };
       rows.push(curRow);
     } else if (curRow && /^(?:diferencial\s*:?\s*)?(?:(?:seg\w*|bast\w*|neutr\w*|linf\w*|n\/l|blast\w*|mielo\w*|meta\w*|eos\w*|mono\w*|baso\w*)\s*[:=]?\s*\d+(?:[.,]\d+)?\s*%?\s*[,;|/]?\s*){1,}$/.test(L)) {
       const lm = curRow.text.match(/leuc\w*\s*[:=]?\s*[\d.,]+(?:\s*(?:\/\s*mm3|\/\s*mm³|cel\/mm3|\/\s*ul|\/\s*µl))?/i);
@@ -919,18 +1121,29 @@ function labRows(sec, hoje, pontos) {
       rows.push(curRow);
     }
   }
+  // externos: as coletas da data do 1º exame trazido (as datas seguintes costumam ser do hospital)
+  const firstExt = rows.find(r => r.ext && r.o);
+  for (const r of rows) {
+    if (!r.ext || !r.o || !firstExt || dK(r.o) !== dK(firstExt.o)) continue;
+    if (!/extern/i.test(r.extra)) r.extra = r.extra ? 'externo, ' + r.extra : 'externo';
+  }
   const out = [], seen = new Set();
   const dated = rows.map((r, i) => ({ r, i })).sort((a, b) => (dK(a.r.o) - dK(b.r.o)) || timeKey(a.r.extra) - timeKey(b.r.extra) || a.i - b.i);
+  const TORD = { main: 0, gaso: 1, u1: 2, extra: 3, raw: 4 };
+  let group = [], gkey = null;
+  const flush = () => { group.sort((a, b) => TORD[a.t] - TORD[b.t] || a.i - b.i); for (const g of group) if (!seen.has(g.l)) { seen.add(g.l); out.push(g.l); } group = []; };
   for (const { r } of dated) {
-    if (r.literal) { out.push('Aguarda'); continue; }
-    const lines = labRowLines(r, pontos);
-    for (const l of lines) if (!seen.has(l)) { seen.add(l); out.push(l); }
+    if (r.literal) { flush(); out.push('Aguarda'); continue; }
+    const k = r.o ? dK(r.o) + '|' + (r.extra || '') : null;
+    if (k !== gkey || !k) { flush(); gkey = k; }
+    for (const l of labRowLines(r, pontos, true)) group.push({ t: l.t, l: l.l, i: group.length });
   }
+  flush();
   return out;
 }
 const timeKey = e => { const m = /(\d{2})h(\d{2})/.exec(e || ''); return m ? +m[1] * 60 + +m[2] : 0; };
-function labRowLines(r, pontos) {
-  r = Object.assign({}, r, { text: labPairs(r.text) });
+function labRowLines(r, pontos, typed) {
+  r = Object.assign({}, r, { text: labPairs(u1Rewrite(r.text)) });
   const head = r.o ? `- ${dS(r.o)}${r.extra ? ` (${r.extra})` : ''}: ` : '- ';
   const label = r.o ? dS(r.o) : 'sem data';
   const L = low(r.text);
@@ -1005,6 +1218,16 @@ function labRowLines(r, pontos) {
   }
   let left = '';
   { let last = 0; const segs = used.sort((a, b) => a[0] - b[0]); for (const [a, b] of segs) { if (a > last) left += r.text.slice(last, a) + ' '; last = Math.max(last, b); } left += r.text.slice(last); }
+  // parâmetro fora da lista ("RN 0,97"): linha própria, rótulo como veio; índices hematimétricos e TFG saem
+  left = left.replace(/(?<![\p{L}\d\/])([\p{L}]{2,6})(?:\s*[:=\-]\s*|\s+)(\d+(?:[.,]\d+)?)(\s*%)?(?![\d\p{L}]|\/\d)/gu, (m, n, v, pc) => {
+    const k = low(n);
+    if (/^(mm|mm3|ml|dl|mg|ul|mmol|meq|ng|pg|cel|mil|ui|seg|mmhg|kg|cm|g|l|un|u)$/.test(k)) return m;
+    if (/^(vcm|hcm|chcm|rdw|tfg|egfr|mpv|vpm|eos|eosinofilos|baso|basofilos|mono|monocitos|linf|seg|bast)$/.test(k)) return ' ';
+    if (/^(de|do|da|dos|das|em|no|na|dia|dias|as|hs|hrs|coleta|hoje|ontem|lab|labs|com|sem|para|pos|pre|ate|seg|min|anos?)$/.test(k)) return m;
+    const o = numOf(v, 'X');
+    vals.extra.push([n === n.toLowerCase() ? n.toUpperCase() : n, (o ? fmtN(o.n, 2) : v) + (pc ? '%' : '')]);
+    return ' ';
+  });
   left = low(left).replace(/(?<![a-z])(gaso\w*|gasometria|arterial|venosa|art|ven|ga|gv|u1|urina|tipo|eas|i|labs?|exames?|de|do|da|e|em|hoje|admissao|entrada|controle|mm3|mm³|ul|µl|g\/dl|mg\/dl|meq\/l|mmol\/l|u\/l|ui\/l|mg\/l|ng\/ml|pg\/ml|seg|s|mmhg|cel|mil|x10³|x10\^3|nitritos?|nitr|neg\w*|pos\w*|resultados?)(?![a-z])/g, ' ').replace(/[|/;,:=.\-–()\[\]%+*•]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (left && /[a-z]{2,}|\d/.test(left)) pontos.push(`Labs ${label}: trecho não reconhecido "${squash(left)}" (não entrou)`);
   const out = [];
@@ -1019,20 +1242,29 @@ function labRowLines(r, pontos) {
   }
   if (!mv.BT) { if (mv.BD) mainParts.push(`BD ${mv.BD}`); if (mv.BI) mainParts.push(`BI ${mv.BI}`); }
   if (!mv.CT) { if (mv.HDL) mainParts.push(`HDL ${mv.HDL}`); if (mv.LDL) mainParts.push(`LDL ${mv.LDL}`); }
-  if (mainParts.length) out.push(head + mainParts.join(' | '));
+  if (mainParts.length) out.push({ t: 'main', l: head + mainParts.join(' | ') });
   const g = vals.gaso;
+  if (gasoAt < 0 && g.Lact && !['pH', 'pCO2', 'BIC', 'pO2', 'BE'].some(k => g[k])) { vals.extra.unshift(['Lact', g.Lact]); delete g.Lact; }
   const gp = ['pH', 'pCO2', 'BIC', 'pO2', 'BE', 'Lact'].filter(k => g[k] && !(k === 'pO2' && gType === 'GasoV')).map(k => `${k} ${g[k]}`);
   if (gp.length) {
     for (const k of ['Na', 'K']) if (g[k] && !mv[k]) gp.push(`${k} ${g[k]}`);
-    out.push(head + gType + ' ' + gp.join(' | '));
+    out.push({ t: 'gaso', l: head + gType + ' ' + gp.join(' | ') });
   } else { for (const k of ['Na', 'K']) if (g[k] && !mv[k]) mainParts.push(`${k} ${g[k]}`); }
   const u = vals.u1;
   const up = ['Leuco', 'Hem', 'Nitr'].filter(k => u[k]).map(k => `${k} ${u[k]}`);
-  if (up.length) out.push(head + 'U1 ' + up.join(' | '));
-  if (vals.extra.length) out.push(head + vals.extra.map(([k, v]) => `${k} ${v}`).join(' | '));
-  if (!out.length && r.text.trim()) { out.push(head + squash(r.text)); pontos.push(`Labs ${label}: linha mantida como veio (não reconheci os exames)`); }
+  if (up.length) out.push({ t: 'u1', l: head + 'U1 ' + up.join(' | ') });
+  if (vals.extra.length) out.push({ t: 'extra', l: head + vals.extra.map(([k, v]) => `${k} ${v}`).join(' | ') });
+  if (!out.length && r.text.trim()) { out.push({ t: 'raw', l: head + squash(r.text) }); pontos.push(`Labs ${label}: linha mantida como veio (não reconheci os exames)`); }
   if (!r.o && out.length) pontos.push(`Labs: data não informada em "${squash(r.text).slice(0, 60)}"`);
-  return out;
+  return typed ? out : out.map(x => x.l);
+}
+/* U1 escrita como "UI- LEUCO 40000 HEMACIA 21000" ou "U1: L 8.980; H 38500" */
+function u1Rewrite(t) {
+  t = t.replace(/(?<![\p{L}\d])UI(?=\s*[-:]?\s*(?:leuc|hem|nitr|[LH]\s*[:=]?\s*\d))/giu, 'U1 ');
+  const m = t.match(/(?<![\p{L}\d])(?:U1|urina (?:tipo )?(?:1|I)|EAS)(?![\p{L}\d])/iu);
+  if (!m) return t;
+  const a = m.index + m[0].length;
+  return t.slice(0, a) + t.slice(a).replace(/(?<![\p{L}\d])L(?=\s*[:=]?\s*\d)/giu, 'Leuco').replace(/(?<![\p{L}\d])H(?=\s*[:=]?\s*\d)/giu, 'Hem');
 }
 
 /* ================= outras seções ================= */
@@ -1072,7 +1304,15 @@ function hdLines(secs, hoje, pontos) {
     }
     m = c.match(/^PR[EÉ][- ]?OP(?:ERAT[OÓ]RIO)?\s*(?:de\s+)?(.*)$/i);
     if (m && marker === '-') { out.push(`- PRÉ-OP ${serviceUpper(lineText(m[1], hoje, { proper: PROPER_HD, dateMode: 'near' }))}`.trim()); continue; }
-    out.push(`${marker} ${norm(c.replace(/[.]\s*$/, ''))}`);
+    // ferimento por arma de fogo/branca no topo: trauma penetrante (mecanismo sem dúvida — skill 5.2)
+    m = c.match(/^(F\.?A\.?F|P\.?A\.?F|F\.?A\.?B|FPAF|FPAB)\.?\s*(?:[:\-–—]\s*)?(?:(em|no|na|de|por)\s+)?(.*)$/i);
+    if (m && marker === '-' && !/trauma penetrante/i.test(c)) {
+      const mech = m[1].replace(/\./g, '').toUpperCase().replace(/^FPAF$/, 'FAF').replace(/^FPAB$/, 'FAB');
+      const where = m[3] ? ' ' + (m[2] ? m[2].toLowerCase() : 'em') + ' ' + norm(m[3].replace(/[.]\s*$/, '')).replace(/^\p{Lu}(?=\p{Ll})/u, x => x.toLowerCase()) : '';
+      out.push(`- Trauma penetrante: ${mech}${where}`);
+      continue;
+    }
+    out.push(`${marker} ${norm(c.replace(/[.]\s*$/, '')).replace(/(?<![\p{L}])a esclarecer(?![\p{L}])/giu, 'a/e')}`);
   }
   // PRÉ-OP no topo; POs em ordem cronológica reversa nos seus lugares
   const groups = [];
@@ -1118,18 +1358,62 @@ function splitApLabels(v, k) {
   hits.forEach((h, n) => { const t = clean(v.slice(h.end, n + 1 < hits.length ? hits[n + 1].at : v.length)); if (t) out.push({ key: h.key, text: t }); });
   return out;
 }
+const DOSE_RE = /\d\s*(?:mg|mcg|µg|g|ui|ml|gts?|gotas|cp|cps|comp|caps?|amp|puffs?|jatos?)(?![\p{L}])|\b\d+\s*x\s*(?:\/?\s*(?:dia|sem(?:ana)?))?(?![\p{L}])|\b\d{1,2}\s*\/\s*\d{1,2}\s*h\b|\b(?:bid|tid|qid|mid|sn|acm)\b|\b(?:de manh[ãa]|à noite|a noite|ao deitar|em jejum)\b/iu;
+const SURG_RE = /(ectomia|ostomia|otomia|plastia|rrafia|pexia|cesar[ei]a|ces[áa]rea|\bparto|apendic|colecist|herni|laparotomia|laparoscopia|\bvlp\b|\ble\b|cirurgia|\bcx\b|operad[oa]|safen|ortop[eé]dic|bari[aá]tric|gastroplastia|bypass|amputa|transplante|by-pass|sling|stent|angioplastia|revasculariza|drenagem|bi[oó]psia)/iu;
+const COMORB_RE = /^(?:has|dm\s?[12i]?|dlp|icc|ic\b|drc|irc|dpoc|fa\b|asma|hipotireoid|hipertireoid|epilep|avc|ave\b|iam\b|dac\b|hpb|hiv|hcv|hbv|cirrose|obesidade|depress|ansiedade|artrite|les\b|ca\b|c[aâ]ncer|neoplasia|nega comorb|sem comorb|hipertens|diabet|dislipid|insufici[eê]ncia|doen[cç]a|s[ií]ndrome|anemia|osteopor|glaucoma|gota\b|tvp|tep\b|ar\b)/iu;
+function classifyApLine(raw) {
+  const t = raw.replace(/^[\s\-•*]+/, '').replace(/[.;]\s*$/, '').trim();
+  const f = low(t);
+  if (/^(nega |nao |sem )?alergi|alergic|^al\b|^nkda\b/.test(f)) return { key: 'ALERGIAS', text: t.replace(/^(alergias?\s*(medicamentosas?)?\s*(a\b|:)?\s*)/i, '') };
+  if (/tabag|etilis|etilist|drogas|cocain|maconha|crack|alcool|cigarr|fumant/.test(f)) return { key: 'HV', text: t };
+  if (/^(usa|uso|em uso|faz uso|medicac|meds?\b|muc\b)/.test(f)) return { key: 'MUC', text: t.replace(/^(usa|faz uso de|faz uso|em uso de|em uso|uso de|uso|medica[çc](?:[õo]es|[ãa]o)(?:\s+(?:em uso|de uso cont[íi]nuo))?|meds?|muc)\s*:?\s*/i, '') };
+  if (/^dum\b/.test(f)) return { key: 'DUM', text: t.replace(/^dum\s*:?\s*/i, '') };
+  if (/^(cirurgias?|cx|cir\b|acx|operad|submetid|antecedentes? cirurgic)/.test(f)) return { key: 'ACX', text: t.replace(/^(antecedentes? cir[úu]rgicos?|cirurgias?\s*(pr[eé]vias?|anteriores?)?|cx\s*(pr[eé]vias?)?|cir\.?\s*(pr[eé]vias?)?|acx)\s*:?\s*/i, '') };
+  if (COMORB_RE.test(f)) return { key: 'AP', text: t };
+  if (DOSE_RE.test(f)) return { key: 'MUC', text: t };
+  if (SURG_RE.test(f)) return { key: 'ACX', text: t.replace(/^(?:acx?|a\.c\.?|cx)\s+(?=\S)/i, '') };
+  return null;
+}
+/* linha curta que é antecedente (lista de comorbidades, remédio com dose, alergia, cirurgia, hábito) */
+function isApListLine(line) {
+  const t = stripBullet(line).replace(/[.;]\s*$/, '');
+  const nw = t.split(/\s+/).length;
+  if (nw > 12) return false;
+  const toks = t.split(/\s*[,;/]\s*|\s+e\s+/).filter(Boolean);
+  if (toks.length && toks.every(x => COMORB_RE.test(low(x)) && x.split(/\s+/).length <= 3) && COMORB_HEAD.test(foldA(t))) return true;
+  const c = classifyApLine(t);
+  if (!c) return false;
+  if (c.key === 'MUC') return DOSE_RE.test(t) || /^(usa|uso|em uso|faz uso|medica|muc)/i.test(t);
+  if (c.key === 'HV') return /(tabag|etilis|etilist|fumant|usu[aá]ri[oa] de|anos[- ]?ma[cç]o)/i.test(t) && !/(hoje|ontem|h[aá] \d|agora|antes de)/i.test(t);
+  if (c.key === 'ALERGIAS' || c.key === 'DUM') return true;
+  if (c.key === 'ACX') return /^(nega|nao|não|sem|cirurg|cx|acx|ant)/i.test(t) || nw <= 6;
+  return false;
+}
 function splitAPText(text) {
   const out = { AP: [], MUC: [], ALERGIAS: [], ACX: [], HV: [], AF: [], DUM: [] };
-  const sents = text.split(/(?<=[.;])\s+|\n/).map(s => s.replace(/[.;]\s*$/, '').trim()).filter(Boolean);
+  const sents = splitOutside(text, /(?<=[.;])\s+|\n/).map(s => s.replace(/[.;]\s*$/, '').trim()).filter(Boolean);
   for (const s of sents) {
-    const f = low(s);
-    if (/^(nega |nao |sem )?alergi|alergic|^al\b/.test(f)) out.ALERGIAS.push(s.replace(/^(alergias?\s*(medicamentosas?)?\s*(a\b|:)?\s*)/i, ''));
-    else if (/^(usa|uso|em uso|faz uso|medicac|meds?\b|muc\b)/.test(f)) out.MUC.push(s.replace(/^(usa|faz uso de|faz uso|em uso de|em uso|uso de|uso|medica[çc](?:[õo]es|[ãa]o)(?:\s+(?:em uso|de uso cont[íi]nuo))?|meds?|muc)\s*:?\s*/i, ''));
-    else if (/tabag|etilis|etilist|drogas|cocain|maconha|crack|alcool/.test(f)) out.HV.push(s);
-    else if (/^(cirurgias?|cx|cir\b|acx|operad|submetid|antecedentes? cirurgic)/.test(f)) out.ACX.push(s.replace(/^(antecedentes? cir[úu]rgicos?|cirurgias?\s*(pr[eé]vias?|anteriores?)?|cx\s*(pr[eé]vias?)?|cir\.?\s*(pr[eé]vias?)?|acx)\s*:?\s*/i, ''));
-    else if (/^dum\b/.test(f)) out.DUM.push(s.replace(/^dum\s*:?\s*/i, ''));
-    else out.AP.push(s);
+    // "HAS (losartana, anlodipino)": doença no AP, remédios na MUC
+    const pm = s.match(/^([^()]{2,40}?)\s*\(([^()]+)\)\s*$/);
+    if (pm && COMORB_RE.test(low(pm[1])) && pm[2].split(/\s*[,;/]\s*/).filter(Boolean).length >= 2) { out.AP.push(pm[1]); out.MUC.push(pm[2]); continue; }
+    const c = classifyApLine(s);
+    if (c) out[c.key].push(c.text); else out.AP.push(s);
   }
+  return out;
+}
+/* divide só fora de parênteses */
+function splitOutside(str, re) {
+  const out = []; let depth = 0, last = 0;
+  const g = new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g');
+  let m;
+  while ((m = g.exec(str))) {
+    if (m[0].length === 0) { g.lastIndex++; continue; }
+    const seg = str.slice(last, m.index);
+    const d = depth + (seg.match(/\(/g) || []).length - (seg.match(/\)/g) || []).length;
+    if (d > 0) continue;
+    out.push(str.slice(last, m.index)); last = m.index + m[0].length; depth = 0;
+  }
+  out.push(str.slice(last));
   return out;
 }
 const COMORB = { has: 'HAS', dm: 'DM', dm2: 'DM2', dm1: 'DM1', dlp: 'DLP', fa: 'FA', icc: 'ICC', drc: 'DRC', irc: 'IRC', dpoc: 'DPOC', hiv: 'HIV', iam: 'IAM', avc: 'AVC', avci: 'AVCi', avch: 'AVCh', tvp: 'TVP', tep: 'TEP', hpb: 'HPB', dac: 'DAC', dhgna: 'DHGNA', has_: 'HAS', ca: 'CA', ic: 'IC', ave: 'AVE', hcv: 'HCV', hbv: 'HBV', les: 'LES', ar: 'AR' };
@@ -1138,9 +1422,11 @@ function apItems(vals, field) {
   if (isShout(vals.join(' '))) vals = vals.map(v => sentenceCase(v));
   for (const v of vals) {
     let parts;
-    if (field === 'HV' || field === 'AF' || field === 'DUM' || field === 'APP' || field === 'APF') parts = v.split(/\s*(?:;|\s\/\s)\s*/);
-    else if (field === 'MUC' || field === 'ALERGIAS' || field === 'ACX') parts = v.split(/\s*(?:;|\s\/\s|,|\s\+\s|\s+e\s+)\s*/);
-    else parts = v.split(/\s*(?:;|\/|,|\s\+\s|\s+e\s+)\s*/);
+    if (field === 'HV') parts = splitOutside(v, /\s*(?:;|\s\/\s)\s*|\s*,\s*(?=(?:nega|nego|n[aã]o|sem|etil|tabag|ex[- ]|drogas|uso de|usu[aá]ri)\b)/iu);
+    else if (field === 'AF' || field === 'DUM' || field === 'APP' || field === 'APF') parts = splitOutside(v, /\s*(?:;|\s\/\s)\s*/);
+    else if (field === 'MUC') parts = splitOutside(v, /\s*;\s*|\s+\/\s*|\/\s+|\s*,\s+(?!\d)|\s+e\s+(?=\p{L})/u);
+    else if (field === 'ALERGIAS' || field === 'ACX') parts = splitOutside(v, /\s*(?:;|\s\/\s|,|\s\+\s|\s+e\s+)\s*/);
+    else parts = splitOutside(v, /\s*(?:;|\/|,|\s\+\s|\s+e\s+)\s*/);
     for (let p of parts) {
       p = p.replace(/^\s*[-•*]\s*/, '').replace(/[.;]\s*$/, '').trim();
       if (!p) continue;
@@ -1160,12 +1446,16 @@ function apItems(vals, field) {
     if (field === 'AP' && NEG_AP.test(lp)) return 'Nega comorbidades';
     if (NEG_ANY.test(lp)) return field === 'AP' ? 'Nega comorbidades' : 'Nega';
     let q = p;
-    if (field === 'HV') q = q.replace(/((?:ex-?)?tabagista(?:\s+(?:ativ[oa]|pr[eé]vi[oa]))?)\s*[,(]?\s*(\d+(?:[.,]\d+)?)\s*(?:anos?[\s-]*ma[cç]os?|ma[cç]os?[\s-]*anos?|a\/m|am|ma)\)?/i, (m, a, n) => `${a} (${n} anos-maço)`);
+    if (field === 'HV') {
+      q = q.replace(/\bex\s+(tabagista|etilista|usu[aá]ri[oa])/iu, (m, w) => 'ex-' + w);
+      q = q.replace(/\s*[,(]?\s*([<>≥≤]=?\s*)?(\d+(?:[.,]\d+)?)\s*(?:anos?[\s-]*ma[cç]os?|ma[cç]os?[\s-]*anos?|a\/m|am|ma|uma)(?![\p{L}])\s*\)?/iu, (m, c, n) => ` (${c ? c.replace(/\s+/g, '') + ' ' : ''}${n} anos-maço)`);
+    }
+    if (field === 'ACX' || field === 'AP' || field === 'MUC') q = deShoutWords(q);
     if (field === 'ACX') {
       q = q.replace(/\b(inguinal|femoral|crural|renal|ovariana|mamária|mamaria|axilar|lombar|joelho|quadril|ombro|perna|bra[cç]o|pulmonar|hemitireoidectomia|nefrectomia|ooforectomia|mastectomia|orquiectomia|safenectomia)\s+([DE])(?=\s|$|\()/gi, (m, a, s) => `${a} ${s.toUpperCase() === 'D' ? 'direita' : 'esquerda'}`);
       q = q.replace(/\s+((?:19|20)\d{2})\s*$/, ' ($1)');
     }
-    q = units(fixAccents(fixTypos(q)));
+    q = field === 'MUC' ? units(fixAccents(fixTypos(q, { clinOnly: true }), new Set([low(q.split(/\s+/)[0] || '')]))) : units(fixAccents(fixTypos(q)));
     return cap1(squash(q));
   });
   return [...new Set(items)];
@@ -1202,13 +1492,32 @@ function efLines(text, hoje, adm) {
     if (!p) return '';
     const toks = p.split(/\s+/);
     if (toks.length > 1 && toks.every(t => GENERAL_TOK.has(low(t).replace(/[,;.]$/, '')))) p = toks.map(t => t.replace(/[,;.]$/, '')).join(', ');
+    p = p.replace(/[;.]+\s*$/, '');
     p = p.replace(/^(abd(?:ome|omen|ômen)?|abdomem)(\s*:)?\s*/i, (m, a, c) => 'Abdome' + (c || adm ? ': ' : ' '));
     p = p.replace(/^acv\s*:?\s*/i, 'ACV: ').replace(/^ar\s*:?\s*(?=mv|murm|ra\b|ru[ií]d|estert|sibil|crep|ronc|\p{L})/iu, m => /:/.test(m) || adm ? 'AR: ' : m);
-    p = p.replace(/^(ext(?:remidades)?)\s*:?\s*/i, 'Extremidades: ').replace(/^neuro(?:l[oó]gico)?\s*:?\s*/i, 'Neuro: ');
-    return lineText(p, hoje, { service: true });
+    p = p.replace(/^(ext(?:remidades)?)(\s*:)?\s*/i, (m, a, c) => 'Extremidades' + (c || adm ? ': ' : ' ')).replace(/^neuro(?:l[oó]gico)?(\s*:)?\s*/i, (m, c) => 'Neuro' + (c || adm ? ': ' : ' '));
+    if (adm) {
+      p = p.replace(/^(cervical|pesco[cç]o|t[oó]rax|dorso|per[ií]neo|genit[aá]lia|membros|mmii|mmss|toque retal|oroscopia|otoscopia|pele|face|cabe[cç]a|couro cabeludo)\s+(?=\p{L})/iu, (m, a) => a + ': ');
+      if (/^(mv|murm[uú]rio)\b/i.test(p)) p = 'AR: ' + p;
+      if (/^(brnf|rcr|bulhas)\b/i.test(p)) p = 'ACV: ' + p;
+    }
+    return efStyle(lineText(p, hoje, { service: true }));
   }).filter(Boolean);
 }
+/* redação do exame (só forma): sinais "+/-" por extenso, "doloroso em FID" -> "à palpação de FID", dreno com débito e aspecto */
+function efStyle(p) {
+  p = p.replace(/(?<![\p{L}])MV\s*\+(?![\p{L}\d+])/gu, 'MV presente').replace(/(?<![\p{L}])MV\s*-(?![\p{L}\d])/gu, 'MV ausente');
+  p = p.replace(/doloros([oa])\s+leve(mente)?(?![\p{L}])/giu, 'levemente doloros$1').replace(/(?<![\p{L}])peri[\s-]?FO(?![\p{L}])/gu, 'ao redor da FO');
+  p = p.replace(/doloros([oa])\s+(?:em|no|na)\s+(?=(?:FID|FIE|HCD|HCE|HD|HE|epig[aá]strio|mesog[aá]strio|hipog[aá]strio|flanco)\b)/gu, 'doloros$1 à palpação de ');
+  p = p.replace(/doloros([oa])\s+(?=ao redor)/gu, 'doloros$1 à palpação ');
+  p = p.replace(/(fl[aá]cid[oa]|plano|globoso|distendid[oa]|tenso|depress[ií]vel|escavado)\s+(?=(?:levemente\s+)?(?:doloros|indolor|timp[aâ]nic|maci[cç]))/giu, '$1, ');
+  p = p.replace(/([^\s,])\s+(com defesa|sem defesa|com descompress)/giu, '$1, $2');
+  if (!/d[ée]bito de .* de aspecto/i.test(p)) p = p.replace(/^(Dreno(?: de [\p{L}]+)?(?: (?:em|no|na) [\p{L}\d]+(?: (?!com\b|de\b|d[ée]bito\b)[\p{L}\d]+)?)?)\s+(?:com\s+)?(?:d[eé]bito\s+(?:de\s+)?)?(\d+(?:[.,]\d+)?)\s*mL\s+(?:de\s+)?(?:aspecto\s+)?([\p{L}-]+(?:[ -][\p{L}-]+)?)$/u, '$1 com débito de $2 mL de aspecto $3');
+  return p;
+}
 
+const LAUDO_PROPER = Object.assign({ doppler: 'Doppler' }, PROPER);
+const IMP_PAREN = /\(\s*(impress[ãa]o\s+(?:da\s+)?(equipe|cirurgia geral|cg|cirurgia)|sem laudo(?: oficial)?|laudo pendente|aguardando laudo)\s*\)/iu;
 function imgEntries(sec, hoje, pontos) {
   const entries = [];
   const items = [];
@@ -1219,38 +1528,73 @@ function imgEntries(sec, hoje, pontos) {
     else entries.push({ head: it.item, body: [] });
   }
   const out = [];
+  let prevK = 0;
   for (const e of entries) {
-    if (!e.head) { out.push('- ' + cleanLaudo(e.body).text); pontos.push('Imagem: trecho sem exame/data identificados mantido como veio'); continue; }
-    const h = e.head.replace(/^\s*(?:[-•*>]\s*)+/, '');
+    if (!e.head) { out.push({ k: prevK, l: '- ' + laudoText(cleanLaudo(e.body), hoje).join('\n') }); pontos.push('Imagem: trecho sem exame/data identificados mantido como veio'); continue; }
+    let h = e.head.replace(/^\s*(?:[-•*>]\s*)+/, '');
+    // "(IMPRESSÃO DA EQUIPE)" / "(sem laudo)" no cabeçalho
+    let imp = false, who = 'equipe';
+    const ip = h.match(IMP_PAREN);
+    if (ip && ip.index < 90) { imp = true; if (ip[2] && /cirurgia|cg/i.test(ip[2])) who = 'cg'; h = (h.slice(0, ip.index) + h.slice(ip.index + ip[0].length)).replace(/\s{2,}/g, ' '); }
     const dt = findDate(h, hoje);
     let headTxt, laudo, paren = '';
     if (dt && dt.index < 120) {
       headTxt = h.slice(0, dt.index);
       let after = h.slice(dt.index + dt.len);
+      if (/\(\s*$/.test(headTxt) && /^\s*\)/.test(after)) { headTxt = headTxt.replace(/\(\s*$/, ''); after = after.replace(/^\s*\)/, ''); }
+      after = after.replace(/^\s*:\s*/, '');
       const pm = after.match(/^\s*\(([^)]*)\)/);
       if (pm) { paren = pm[1]; after = after.slice(pm[0].length); }
       laudo = after.replace(/^\s*[:\-–—]\s*/, '');
     } else {
       const ci = h.indexOf(':');
-      headTxt = ci > 0 && ci < 80 ? h.slice(0, ci) : h.split(/\s+/).slice(0, 3).join(' ');
-      laudo = ci > 0 && ci < 80 ? h.slice(ci + 1) : h.slice(headTxt.length);
-      pontos.push(`Imagem: data não informada em "${squash(headTxt)}"`);
+      const di = h.search(/\s[-–—]\s/);
+      const cut = ci > 0 && ci < 80 && (di < 0 || ci < di) ? [ci, 1] : (di > 0 && di < 80 ? [di, h.slice(di).match(/^\s[-–—]\s/)[0].length] : null);
+      headTxt = cut ? h.slice(0, cut[0]) : h.split(/\s+/).slice(0, 3).join(' ');
+      laudo = cut ? h.slice(cut[0] + cut[1]) : h.slice(headTxt.length);
+      if (!imp) pontos.push(`Imagem: data não informada em "${squash(headTxt)}"`);
     }
     const cl = cleanLaudo([laudo].concat(e.body));
     let H = imgHead(headTxt);
-    let sl = '';
-    const imp = /sem laudo/i.test(paren + ' ' + headTxt);
-    if (imp) paren = paren.replace(/sem laudo\s*,?\s*/i, '').trim();
+    if (/sem laudo/i.test(paren + ' ' + headTxt)) { imp = true; paren = paren.replace(/sem laudo\s*,?\s*/i, '').trim(); H = imgHead(headTxt.replace(/\(?\s*sem laudo\s*\)?/i, '')); }
     const extPar = paren ? ` (${paren})` : '';
     const dpart = dt && dt.index < 120 ? ' ' + dS(dt.o) : '';
-    if (imp || /^\s*impress[ãa]o da (equipe|cirurgia geral|cg)\s*:?/i.test(cl.text)) {
-      const body = cl.text.replace(/^\s*impress[ãa]o da (equipe|cirurgia geral|cg)\s*:?\s*/i, '');
-      const who = (cl.text.match(/^\s*impress[ãa]o da (equipe|cirurgia geral|cg)/i) || [, 'equipe'])[1];
-      sl = `- ${H}${dpart}${extPar} (sem laudo) – IMPRESSÃO DA ${/cirurgia|cg/i.test(who) ? 'CIRURGIA GERAL' : 'EQUIPE'}: ${body}`;
-    } else sl = `- ${H}${dpart}${extPar}: ${cl.text}`;
-    out.push({ k: dt ? dK(dt.o) : 99999999, l: sl.replace(/\s+$/, '').replace(/:\s*$/, ':') });
+    const im = cl.lines.length ? cl.lines[0].match(/^\s*impress[ãa]o da (equipe|cirurgia geral|cg)\s*:?\s*/i) : null;
+    if (im) { imp = true; if (/cirurgia|cg/i.test(im[1])) who = 'cg'; cl.lines[0] = cl.lines[0].slice(im[0].length); }
+    const body = laudoText(cl, hoje);
+    const label = imp ? ` (sem laudo) – IMPRESSÃO DA ${who === 'cg' ? 'CIRURGIA GERAL' : 'EQUIPE'}:` : ':';
+    const first = `- ${H}${dpart}${extPar}${label}`;
+    const lines = body.length > 1 ? [first].concat(body) : [(first + ' ' + (body[0] || '')).replace(/\s+$/, '')];
+    const k = dt ? dK(dt.o) : prevK;
+    prevK = k;
+    out.push({ k, l: lines.join('\n') });
   }
-  return out.map((x, i) => typeof x === 'string' ? { k: 0, l: x, i } : Object.assign(x, { i })).sort((a, b) => a.k - b.k || a.i - b.i).map(x => x.l);
+  return out;
+}
+/* texto do laudo: o oficial (já acentuado) fica literal, com as quebras entre frases; o digitado pela equipe ganha acentos, unidades e pontuação */
+function laudoText(cl, hoje) {
+  let L = cl.lines.filter(x => x && x.trim());
+  if (!L.length) return [];
+  const joined = squash(L.join(' '));
+  const shout = isShout(joined);
+  const typed = shout || fixAccents(joined) !== joined || /^\p{Ll}/u.test(joined);
+  // junta quebras no meio da frase
+  const J = [];
+  for (const l of L) {
+    const t = squash(l);
+    if (J.length && (!/[.:;!?)]$/.test(J[J.length - 1]) && /^\p{Ll}/u.test(t))) J[J.length - 1] += ' ' + t;
+    else J.push(t);
+  }
+  if (!typed) return J.length > 2 ? J.map(t => fixTypos(t)) : [fixTypos(J.join(' '))];
+  let t = J.join(' ');
+  if (shout) t = sentenceCase(t);
+  t = fixTypos(t); t = fixAccents(t); t = units(t);
+  t = t.replace(/(?<![\p{L}])peri\s+(?=\p{Ll}{4,})/gu, 'peri').replace(/(\p{L})\1\1+/gu, '$1$1');
+  t = t.replace(/(\S)\s+[-–]\s+(?=\S)/gu, '$1 – ');
+  t = t.replace(/(^|[.!?]\s+)(\p{Ll})/gu, (m, a, b) => a + b.toUpperCase());
+  t = properNames(squash(cap1(t)), LAUDO_PROPER);
+  if (!/[.!?)]$/.test(t)) t += '.';
+  return [t];
 }
 function imgHead(t) {
   let s = squash(t.replace(/[:\-–—]\s*$/, ''));
@@ -1261,7 +1605,8 @@ function imgHead(t) {
   for (const [re, canon] of MOD) { const m = F.match(re); if (m) { mod = canon || s.slice(0, m[0].length).toUpperCase(); rest = s.slice(m[0].length); break; } }
   if (!mod) { const m = s.match(/^(\S+)/); mod = m ? m[1].toUpperCase() : ''; rest = s.slice(mod.length); }
   let r = ' ' + rest.trim() + ' ';
-  r = r.replace(/\s(c\/c|c\/\s*contraste|com contraste|cc)\s/gi, ' COM CONTRASTE ').replace(/\s(s\/c|s\/\s*contraste|sem contraste)\s/gi, ' SEM CONTRASTE ');
+  r = r.replace(/\s(c\/c|c\/\s*contraste|com contraste|com ct|c\/\s*ct|cc)\s/gi, ' COM CONTRASTE ').replace(/\s(s\/c|s\/\s*contraste|sem contraste|sem ct|s\/\s*ct|sc)\s/gi, ' SEM CONTRASTE ');
+  if (/^(TC|USG|RNM|RM|ANGIO)/i.test(mod)) r = r.replace(/^\s(tap|t\.a\.p\.)\s/i, ' TÓRAX, ABDOME E PELVE ').replace(/^\s(ap|a\.p\.|a\/p)\s/i, ' ABDOME E PELVE ');
   const REG = [[/\s(abd|abdome|abdomen|abdômen)\s+(e\s+)?(pelve|pelvis)\s/i, ' ABDOME E PELVE '], [/\s(abd|abdome|abdomen|abdômen)\s+total\s/i, ' ABDOME TOTAL '],
     [/\s(abd|abdome|abdomen|abdômen)\s+sup(erior)?\.?\s/i, ' ABDOME SUPERIOR '], [/\s(abd|abdomen|abdômen)\s/i, ' ABDOME '], [/\s(torax|tórax|tx)\s/i, ' TÓRAX '],
     [/\s(cranio|crânio)\s/i, ' CRÂNIO '], [/\s(pescoco|pescoço)\s/i, ' PESCOÇO '], [/\s(pelvis)\s/i, ' PELVE ']];
@@ -1281,7 +1626,8 @@ function cleanLaudo(lines) {
     l = l.replace(/p[áa]gina\s*\d+\s*(?:de|\/)\s*\d+/gi, '').replace(/\bp[áa]g\.?\s*\d+\s*\/\s*\d+/gi, '');
     if (l.trim()) L.push(l.trim());
   }
-  return { text: squash(L.join(' ')).replace(/^[:\-–—\s]+/, '') };
+  if (L.length) L[0] = L[0].replace(/^[:\-–—\s]+/, '');
+  return { text: squash(L.join(' ')), lines: L.filter(Boolean) };
 }
 
 function microLines(sec, hoje) {
@@ -1319,7 +1665,14 @@ function microLines(sec, hoje) {
 
 function atbLines(sec, hoje, pontos) {
   const out = [];
-  for (let l of allText(sec)) {
+  const segsOf = l => {
+    const nD = (l.match(/(?<![\p{L}\d])D\s?\d{1,2}(?![\d\/])/giu) || []).length, nDt = (l.match(/\d{1,2}\/\d{1,2}/g) || []).length;
+    if (nD < 2 && nDt < 2) return [l];
+    const parts = l.split(/\s*[,;]\s*|\s+\+\s+|\s+e\s+(?=\p{L})/u), segs = [];
+    for (const p of parts) { if (segs.length && !ATB_TOKEN.test(foldA(p))) segs[segs.length - 1] += ' ' + p; else segs.push(p); }
+    return segs;
+  };
+  for (let l0 of allText(sec)) for (let l of segsOf(stripBullet(l0))) {
     l = stripBullet(l);
     if (!l) continue;
     let t = ' ' + l + ' ';
@@ -1335,8 +1688,12 @@ function atbLines(sec, hoje, pontos) {
     if (m) { const sd = m[1] ? findDate(m[1], hoje) : null; status = 'suspenso' + (sd ? ` em ${dS(sd.o)}` : ''); t = t.replace(m[0], ' '); }
     m = t.match(/[–—-]?\s*(?:atual|em uso|mantid[oa])\b/i);
     if (m) { if (!status) status = 'atual'; t = t.replace(m[0], ' '); }
-    m = t.match(/(?<![\p{L}\d])D\s?(\d{1,2})(?![\d\/])/iu);
-    if (m) { d0 = 'D' + m[1]; t = t.replace(m[0], ' '); }
+    t = t.replace(/\(\s*(D\s?0\s*[:\-]?\s*\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\s*\)/iu, ' $1 ');
+    let dDay = '';
+    const d0m = t.match(/(?<![\p{L}\d])D\s?0(?![\d\/])/iu);
+    if (d0m) { const o = t.match(/(?<![\p{L}\d])D\s?([1-9]\d?)(?![\d\/])/iu); if (o) { dDay = 'D' + o[1]; t = t.replace(o[0], ' '); } }
+    m = d0m || t.match(/(?<![\p{L}\d])D\s?(\d{1,2})(?![\d\/])/iu);
+    if (m) { d0 = d0m ? 'D0' : 'D' + m[1]; t = t.replace(m[0], ' '); }
     const fd = findDate(t, hoje);
     if (fd) { dt = fd.o; t = t.slice(0, fd.index) + ' ' + t.slice(fd.index + fd.len); }
     t = t.replace(/\s+(?:desde|em|de|iniciad[oa]|in[íi]cio)\s*(?=[\s+,]|$)/gi, ' ');
@@ -1354,7 +1711,7 @@ function atbLines(sec, hoje, pontos) {
       }
       const dose = units(squash(mm[2] || ''));
       const parts = [name + (dose ? ' ' + dose : '')];
-      if (d0 || dt) parts.push([d0, dt ? dS(dt) : ''].filter(Boolean).join(' '));
+      if (d0 || dt) parts.push([d0, dt ? dS(dt) : ''].filter(Boolean).join(' ') + (dDay ? ` (${dDay})` : ''));
       out.push('- ' + parts.join(' ') + (status ? ' – ' + status : ''));
     }
   }
@@ -1457,15 +1814,58 @@ function cdTitle(q) {
   if ((m = F.match(/(?:ORIENTADAS?\s+)?\b(?:POR|CONFORME)\s+(DRA?\.?\s+.+|PRECEPTORIA|PLANTONISTAS?|STAFF)$/))) return `# CONDUTA ORIENTADA POR ${nm(orig(m))}:`;
   return `# CONDUTA ${s.toUpperCase()}:`;
 }
+const CD_EXAM = '(?:usg|tc|rx|rnm|rm|eda|colonoscopia|colono|ecg|ecocardiograma|ecott|doppler|angio-?tc|cpre|parecer|avalia[çc][ãa]o|marcadores|hemograma|hemoculturas?|urocultura|culturas?|gasometria)';
+const CD_SPLIT_E = new RegExp(`^((?:solicito|solicitar|pe[çc]o|pedir)\\s+.+?)\\s+e\\s+((?:(?:um|uma|o|a|os|as|novo|nova|novos|novas)\\s+)*${CD_EXAM}(?![\\p{L}]).*)$`, 'iu');
+function cdExpand(s) {
+  s = s.replace(/(?<![\p{L}])(?<!exames\s)laboratoriais(?![\p{L}])/giu, 'exames laboratoriais').replace(/(?<![\p{L}])(?<!exames\s)laboratorial(?![\p{L}])/giu, 'exame laboratorial');
+  s = s.replace(/(?<![\p{L}])(TC|tc)\s+(?:de\s+)?(TAP|tap|t\.a\.p\.)(?![\p{L}])/gu, 'TC de tórax, abdome e pelve').replace(/(?<![\p{L}])(TC|tc)\s+(?:de\s+)?(AP|ap)(?![\p{L}])(?!\s*[:=])/gu, 'TC de abdome e pelve');
+  s = s.replace(/(?<![\p{L}])(TC|RX|USG|RNM|RM|tc|rx|usg|rnm)\s+(cr[aâ]nio|t[oó]rax|abdome|abdomen|abdômen|pelve|pesco[cç]o|coluna|face|bacia|quadril|joelho|ombro|m[aã]o|p[eé])(?![\p{L}])/gu, (m, a, b) => `${a.toUpperCase()} de ${b}`);
+  s = s.replace(/(TC de [^;]*?(?:pelve|abdome|t[oó]rax|cr[aâ]nio|pesco[cç]o))\s+(?:CC|cc|c\/c|com ct|c\/ contraste)(?![\p{L}])/gu, '$1 com contraste');
+  s = s.replace(/(?<![\p{L}])colono(?![\p{L}])/giu, 'colonoscopia');
+  s = s.replace(/(?<![\p{L}])(?<!(?:para|pro|no|at[ée]|desde|o|do|ao|pelo|um|cada)\s)dia\s+(?=\d{1,2}\/\d{1,2})/giu, 'de ');
+  s = s.replace(/(\d{1,2})\s*[hH]\s*00(?!\d)/g, '$1h').replace(/(\d{1,2})H(\d{2})(?!\d)/g, '$1h$2');
+  s = s.replace(/(?<![\p{L}])servi[çc]o social(?![\p{L}])/giu, 'Serviço Social').replace(/(?<![\p{L}])cl[íi]nica m[ée]dica(?![\p{L}])/giu, 'Clínica Médica');
+  if (/dieta/i.test(s)) s = s.replace(/\bpor hora\s*$/i, 'por ora');
+  s = s.replace(/(\S)\s+-\s+(?=\S)/gu, '$1 – ');
+  return s;
+}
+/* ordem da conduta (skill 5.15): síntese/internação → dieta → medicações → cuidados → exames/dispositivos → decisão/procedimento → pendências → alta → comunicação */
+function cdRank(item, ic) {
+  const f = low(item).replace(/^-\s*/, '');
+  if (ic) {
+    if (/^(dieta|jejum|libero dieta|progrido dieta|manter dieta|suspender dieta|npo\b)|^\S+\s+dieta/.test(f)) return 1;
+    if (/^(sintomatic|analges|antibiotic|atb|reconcilia|medica|profilaxia|hidrata|manter (?:antibiotic|atb|analges|sintomatic))/.test(f)) return 2;
+    if (/^(curativo|retirar|retiro|trocar|manter (?:dreno|sonda|svd|sng|curativo)|nao clampear|clampear|colocar|dreno|sonda|svd|sng)/.test(f)) return 3;
+    if (/^(solicitar|solicito|colher|coletar|checo|checar)|^(usg|tc|rx|rnm|eda|colonoscopia|exames)/.test(f)) return 4;
+    if (/(como encaixe|programad|programo|preparo|aviso cirurg|tcle|apa\b|reserva)/.test(f)) return 5;
+    if (/^equipe em discuss/.test(f)) return 6;
+    if (/^(estimular|deambula|cuidados|vigilancia|fisioterapia|cabeceira|mudanca de decubito|repouso)/.test(f)) return 7;
+    if (/^(aguarda|aguardo)/.test(f)) return 8;
+    return null;
+  }
+  if (/^(avalio|avaliar|reavalio|reavaliar|reavaliacao|discuto|discutir|indico|programo|opto|considero|proponho|aviso cirurg|tcle|apa\b|reserva)/.test(f)) return 6;
+  if (/^(aguardo|aguarda|paciente aguarda)/.test(f)) return /(realizacao|usg|\btc\b|\brx\b|ultrassonografia|tomografia|exames?\b|colonoscopia|\beda\b|ecocardiograma|ressonancia)/.test(f) ? 5 : 7;
+  if (/^(internac|interno|internar|observac|admito|mantenho em observac)/.test(f)) return 0;
+  if (/^(dieta|jejum|npo\b|zero\b)|^(\S+\s+)(?:a\s+)?dieta\b|^paciente com .*dieta/.test(f)) return 1;
+  if (/(antibiotic|^atb|sintomatic|analges|reconcilia|medicac|^prescrevo|^hidrata|profilaxia|^tev\b|enoxaparina|heparina|insulina|^corrijo|^reponho|^suspendo (?!dieta))/.test(f)) return 2;
+  if (/(deambula|vigilancia|cuidados|fisioterapia|cabeceira|mudanca de decubito|^repouso|^controles?\b|^balanco)/.test(f)) return 3;
+  if (/^(solicit|peco|tc\b|usg|rx\b|rnm|eda\b|colonoscop|ecg|exames|hemograma|cultura|parecer|interconsulta|aciono|cross|retiro|retirar|troco|curativo|sonda|svd|sng|dreno|cateter|passo|coleto|colho|checo|paciente aguarda)/.test(f)) return 5;
+  if (/^(alta|orient|retorno|atestado|receita|encaminh|forne[cç]o)/.test(f)) return 8;
+  return null;
+}
 function cdItems(sec, hoje, ic) {
   const raw = [];
   const src = allText(sec);
   const shout = isShout(src.join(' '));
+  let gid = 0;
+  const oneLine = src.filter(l => l.trim()).length === 1;
   for (const l of src) {
     let line = stripBullet(l.trim());
     if (!line) continue;
     if (shout) line = sentenceCase(line);
-    let frags = line.split(/\s*;\s*/);
+    // frases separadas por ponto viram itens ("Internação. Solicito USG."), salvo a comunicação que fecha a frase anterior
+    let frags = line.split(/(?<!\b(?:dra?|sra?|prof|aprox|ex|obs|p|n|nº|vs|etc))\.\s+(?=\p{Lu})(?!(?:paciente|familiares?|acompanhante)\s+(?:e\s+\p{L}+\s+)?cientes?)/u);
+    frags = frags.flatMap(f => f.split(/\s*;\s*/));
     frags = frags.flatMap(f => {
       const parts = f.split(/\s*,\s*(?=\p{L})/u);
       if (parts.length < 2) return [f];
@@ -1482,19 +1882,41 @@ function cdItems(sec, hoje, ic) {
       const parts = f.split(/\s+-\s+(?=\p{L})/u);
       return parts.length > 1 && parts.every(p => FORMS.has(low(p.split(/\s+/)[0]))) ? parts : [f];
     });
-    raw.push(...frags);
+    // "ATB + sintomáticos", "Jejum às 0h + libero dieta": dois itens
+    frags = frags.flatMap(f => {
+      const parts = f.split(/\s+\+\s+/);
+      if (parts.length < 2) return [f];
+      const CDN2 = /^(alta|dieta|jejum|sintomaticos?|analgesia|hidratacao|deambulacao|curativo|orientacoes|antibioticoterapia|atb|reconciliacao|internacao|observacao|profilaxia|vigilancia|cuidados)/;
+      return parts.every(p => FORMS.has(low(p.split(/\s+/)[0])) || CDN2.test(low(p))) ? parts : [f];
+    });
+    // "Solicito novos laboratoriais e novo USG": um pedido por linha
+    frags = frags.flatMap(f => { const m = f.match(CD_SPLIT_E); if (!m) return [f]; const verb = m[1].split(/\s+/)[0]; return [m[1], verb + ' ' + m[2]]; });
+    gid++;
+    raw.push(...frags.map(t => ({ t, g: oneLine ? ++gid : gid })));
   }
-  let items = raw.map(t => {
+  let items = raw.map(({ t, g }) => {
     let s = squash(t).replace(/[;,.]\s*$/, '');
     s = expandProse(s);
     s = convertVerb(cap1(s), ic);
     s = CD_ABBR(s);
-    s = fixTypos(s); s = fixAccents(s, ACC_SKIP_CD); s = units(s); s = fixDates(s, hoje, 'near'); s = properNames(s); s = serviceUpper(s);
-    return '- ' + cap1(squash(s));
-  }).filter(x => x.length > 2);
-  const comm = items.filter(x => COMM.test(x.slice(2))), close = ic ? items.filter(x => IC_CLOSE.test(x.slice(2))) : [];
-  const main = items.filter(x => !comm.includes(x) && !close.includes(x));
-  return [...new Set(main.concat(comm, close))];
+    s = fixTypos(s); s = fixAccents(s, ACC_SKIP_CD); s = crase(s); s = units(s); s = fixDates(s, hoje, 'near'); s = properNames(s); s = serviceUpper(s);
+    s = cdExpand(s);
+    return { l: '- ' + cap1(squash(s)), g };
+  }).filter(x => x.l.length > 2);
+  const seen = new Set(); items = items.filter(x => !seen.has(x.l) && seen.add(x.l));
+  const isComm = x => COMM.test(x.l.slice(2)), isClose = x => ic && IC_CLOSE.test(x.l.slice(2));
+  const comm = items.filter(isComm), close = items.filter(isClose);
+  const main = items.filter(x => !isComm(x) && !isClose(x));
+  // ordena por grupos (itens que vieram na mesma linha andam juntos); sem categoria = fica junto do item anterior
+  const groups = [];
+  for (const x of main) { const last = groups[groups.length - 1]; if (last && last.g === x.g) last.items.push(x); else groups.push({ g: x.g, items: [x] }); }
+  let prev = 0;
+  groups.forEach((G, i) => {
+    const rs = G.items.map(x => cdRank(x.l, ic)).filter(r => r != null);
+    G.rank = rs.length ? Math.min(...rs) : prev; prev = G.rank; G.i = i;
+  });
+  groups.sort((a, b) => a.rank - b.rank || a.i - b.i);
+  return groups.flatMap(G => G.items.map(x => x.l)).concat(comm.map(x => x.l), close.map(x => x.l));
 }
 
 function ctrlLine(sec, hoje, pontos) {
@@ -1560,6 +1982,10 @@ function traumaLines(secs, pontos) {
   }
   const out = ['PROTOCOLO TRAUMA'];
   if (scores.length) out.push(scores.join(' // '));
+  // texto do autor, só com ortografia/acentos e siglas (sem reescrever)
+  const tx = v => { if (!v || /^[-–—]$/.test(v.trim())) return v; let q = squash(v); if (isShout(q)) q = sentenceCase(q); q = fixAccents(fixTypos(q)); q = signs(q); q = properNames(q); q = serviceUpper(q); return q; };
+  for (let i = 0; i < imist.length; i++) imist[i] = imist[i] ? tx(imist[i]) : imist[i];
+  for (let i = 0; i < x.length; i++) { const m = x[i].match(/^([A-Z]):\s*(.*)$/); if (m) x[i] = `${m[1]}: ${tx(m[2])}`; }
   if (imist.some(Boolean)) {
     imist.forEach((v, i) => out.push(`${SLOTS[i]}: ${v ? v : '-'}`));
     if (!imist[7]) pontos.push('Trauma: A (alergias) não informado — ficou "-"');
@@ -1581,12 +2007,34 @@ function analyze(text, opts) {
   if (!text || !text.trim()) return null;
   const { secs, top } = parse(text, hoje, pontos);
   const all = low(text);
+  // anotações soltas acima do separador (=====) = evolução do dia, a mais recente
+  if (top.daily.length) {
+    secs.push({ key: 'EVOL', inline: '', lines: top.daily.slice(), idx: secs.length, daily: true });
+    pontos.push('Texto acima do separador (=====) tratado como evolução do dia — confira');
+  }
+  // linha de identificação solta ("pcte masc 54a") abre a HPMA
+  let demo = null;
+  top.unclassified = top.unclassified.filter(u => {
+    const m = low(u).match(/^\s*(?:pcte?|pct|pte|pac|paciente)\.?\s*(?:do sexo\s+)?(masc(?:ulino)?|fem(?:inino)?|m|f)?\s*,?\s*(?:de\s+)?(\d{1,3})\s*(?:a|anos)\.?\s*$/);
+    if (m && !demo) { demo = { sexo: m[1] ? (m[1][0] === 'm' ? 'masculino' : 'feminino') : '', idade: +m[2] }; return false; }
+    return true;
+  });
   // tipo
-  let auto = top.cab;
+  let auto = top.cab === 'enfw' ? null : top.cab;
   const hasTrauma = secs.some(s => s.key === 'TRAUMA');
   if (!auto) {
+    const txt = k => low(secs.filter(s => s.key === k).map(s => allText(s).join(' ')).join(' '));
+    const hpL = txt('HPMA') + ' ' + low(top.unclassified.join(' ')), cdL = txt('CD'), hdL = txt('HD');
+    const elet = /eletiv/.test(all);
+    const psCue = /\b(trazid[oa]|d[aá] entrada|deu entrada|procurou (?:o |a )?(?:ps|pronto|upa|ama|ubs|hospital|servi[cç]o|atendimento)|transferid[oa] d[aoe]|encaminhad[oa] d[aoe]|v[ií]tima de|samu|resgate|cobom)\b/.test(hpL)
+      || /(?:^|[-•*\s])(interna[cç][aã]o|internar|interno paciente|observa[cç][aã]o)\b/.test(cdL)
+      || /\b(faf|fab|paf|arma de fogo|arma branca|queda d|colis[aã]o|atropelamento|agress[aã]o|politrauma)/.test(hdL);
     if (/somos chamad|interconsulta solicitad|solicitad[ao] interconsulta|solicita(?:m|da)? avalia[cç][aã]o da cirurgia/.test(all)) auto = 'ic';
     else if (hasTrauma || /decis[oó]ria|sala de emerg[eê]ncia|sala vermelha|sala amarela|observa[cç][aã]o do ps|admitid[oa] no ps/.test(all) || secs.some(s => s.key === 'REAVAL')) auto = 'ps';
+    else if (psCue && !elet && !secs.some(s => s.key === 'EVOL')) {
+      auto = 'ps';
+      pontos.push('Cabeçalho: tratei como nota do PS (admissão pelo PS, sem evolução de seguimento) — se for enfermaria, escolha Enfermaria no tipo');
+    }
     else auto = 'enf';
   }
   const tipo = opts.tipo && opts.tipo !== 'auto' ? opts.tipo : auto;
@@ -1630,20 +2078,46 @@ function analyze(text, opts) {
 
   // HD
   const hd = hdLines(by('HD'), hoje, pontos);
-  if (hd.length) add('hd', [TITLES.HD].concat(hd)); else pontos.push('HD: não informado (seção omitida)');
 
   // Trauma
   if (hasTrauma) add('trauma', traumaLines(by('TRAUMA'), pontos));
 
   // HPMA (+QP); prosa inicial sem título vira HPMA quando não há HPMA
   const qp = by('QP').map(s => allText(s).join(' ')).join(' ');
-  let hp = by('HPMA').map(s => allText(s).join(' '));
+  let hp = by('HPMA').map(s => allText(s).join('\n'));
   if (!hp.length && top.unclassified.length) {
     const prosy = top.unclassified.filter(u => u.trim().split(/\s+/).length >= 8);
     if (prosy.length) { hp = [prosy.join(' ')]; top.unclassified = top.unclassified.filter(u => !prosy.includes(u)); pontos.push('HPMA: texto inicial sem título tratado como HPMA — confira'); }
   }
+  // IC: a avaliação da CG ("Avalio paciente…") fecha a HPMA (skill 5.3)
+  if (ic) for (const s of secs.filter(x => x.key === 'EVOL' && x.routed)) { hp.push(cap1(allText(s).join('\n'))); s.key = 'EVOL_USED'; }
   hp = [...new Set(hp.map(squash))];
-  const hpTxt = prose([qp].concat(hp).filter(Boolean).join(' '), hoje);
+  let hpTxt = hpmaText([qp].concat(hp).filter(Boolean), hoje);
+  if (demo) {
+    const d = `Paciente${demo.sexo ? ' do sexo ' + demo.sexo + ',' : ''} ${demo.idade} anos`;
+    if (/^paciente\s/i.test(hpTxt) && !/^paciente\s+(?:do sexo|de \d|\d)/i.test(hpTxt)) hpTxt = d + ', ' + hpTxt.replace(/^paciente\s+/i, '');
+    else if (hpTxt) hpTxt = d + '. ' + hpTxt;
+    else pontos.push(`ID: "${demo.sexo ? demo.sexo + ', ' : ''}${demo.idade} anos" sem HPMA para abrir`);
+  }
+  // PO sem data no HD com a data na HPMA ("em PO 01/12/26 de hernioplastia inguinal esquerda")
+  for (let i = 0; i < hd.length; i++) {
+    const m = hd[i].match(/^- PO (?!\d)(.+)$/);
+    if (!m || !hpTxt) continue;
+    const want = low(m[1]).split(/\s+/).slice(0, 2).join(' ');
+    const re = /\bPO\s+(\d{2}\/\d{2}\/\d{2})\s+(?:de\s+|da\s+|do\s+)?([^,.;]+)/gi; let h;
+    while ((h = re.exec(hpTxt))) {
+      const cand = h[2].trim();
+      if (!low(cand).startsWith(want)) continue;
+      const extra = cand.split(/\s+/).length - m[1].split(/\s+/).length;
+      const proc = extra > 0 && extra <= 3 ? cap1(cand) : m[1];
+      hd[i] = `- PO ${h[1]} ${proc}`;
+      const pi = pontos.findIndex(x => x.startsWith('HD: data do PO não informada') && low(x).includes(low(m[1]).split(' ')[0]));
+      if (pi >= 0) pontos.splice(pi, 1);
+      pontos.push(`HD: data do PO (${h[1]}) tirada da HPMA — confira`);
+      break;
+    }
+  }
+  if (hd.length) add('hd', [TITLES.HD].concat(hd)); else pontos.push('HD: não informado (seção omitida)');
   if (hpTxt) add('hpma', ['# HPMA: ' + hpTxt]);
   else if (!hasTrauma && (tipo === 'ps' || by('EF_ADM').length || ic)) pontos.push('HPMA: não informada (seção omitida)');
   if (ic && !/somos chamad/i.test(hpTxt)) pontos.push('HPMA: equipe solicitante não identificada ("Somos chamados pela …")');
@@ -1655,9 +2129,14 @@ function analyze(text, opts) {
     if (!APFAM.has(s.key)) continue;
     let key = s.key;
     if (key === 'APP' && !ped) key = 'AP';
+    // 1ª linha (o que veio junto do rótulo) é do rótulo; as linhas seguintes sem rótulo vão para onde o conteúdo indica
     const parts = allText(s);
-    if (key === 'AP') { for (const p of parts) { const sp = splitAPText(p); for (const k in sp) ap[k].push(...sp[k]); } }
-    else ap[key].push(...parts);
+    parts.forEach((p, i) => {
+      if (key === 'AP') { const sp = splitAPText(p); for (const k in sp) ap[k].push(...sp[k]); return; }
+      const c = (i > 0 || !s.inline) ? classifyApLine(p) : null;
+      if (c && c.key !== key && !(key === 'APP' || key === 'APF' || key === 'AF')) ap[c.key].push(c.text);
+      else ap[key].push(p);
+    });
   }
   // rótulos do bloco em qualquer ponto do texto ("MUC: nega, Ac: …", "… / AL: …"): cada um vai para a sua linha
   for (const k of Object.keys(ap)) {
@@ -1707,7 +2186,7 @@ function analyze(text, opts) {
   // Labs
   const labs = by('LABS');
   if (labs.length) {
-    const merged = { inline: '', lines: labs.flatMap(s => [s.inline].concat(s.lines)).filter(Boolean) };
+    const merged = { inline: '', lines: labs.flatMap(s => [s.inline].concat(s.lines).filter(Boolean).map(l => s.ext && typeof l === 'string' ? EXT_MARK + l : l)) };
     const rows = labRows(merged, hoje, pontos);
     if (rows.length) add('labs', [TITLES.LABS].concat(rows));
   }
@@ -1717,10 +2196,9 @@ function analyze(text, opts) {
   // Imagem
   const im = by('IMG');
   if (im.length) {
-    const lines = [];
-    for (const s of im) lines.push(...imgEntries(s, hoje, pontos));
-    const k = l => { const m = l.match(/(\d{2})\/(\d{2})\/(\d{2})/); return m ? +m[3] * 10000 + +m[2] * 100 + +m[1] : 999999; };
-    if (lines.length) add('img', [TITLES.IMG].concat(lines.map((l, i) => ({ l, i })).sort((a, b) => k(a.l) - k(b.l) || a.i - b.i).map(x => x.l)));
+    const ents = [];
+    for (const s of im) ents.push(...imgEntries(s, hoje, pontos));
+    if (ents.length) add('img', [TITLES.IMG].concat(ents.map((x, i) => Object.assign(x, { i })).sort((a, b) => a.k - b.k || a.i - b.i).map(x => x.l)));
   }
   // Intraop / AP
   for (const key of ['INTRAOP', 'ANATOMO']) {
@@ -1752,8 +2230,7 @@ function analyze(text, opts) {
     if (last.inline) para.push(last.inline);
     let inExam = false;
     for (const l of last.lines) { const t = typeof l === 'string' ? l : (l.item || ''); if (EXAM_CUE.test(t) || /^\s*ao\s+ef\s*:?\s*$/i.test(t)) { inExam = true; if (!/^\s*ao\s+ef/i.test(t)) exam.push(t); } else if (inExam) exam.push(t); else para.push(t); }
-    let p = prose(para.join(' '), hoje);
-    if (/^(paciente)\s+(em|no|na)\s+leito/i.test(p)) p = 'Avalio ' + p.charAt(0).toLowerCase() + p.slice(1);
+    let p = evolText(para, hoje);
     const lines = ['# EVOLUÇÃO: ' + p];
     const ex = exam.flatMap(e => efLines(stripBullet(e), hoje, false));
     if (ex.length) lines.push('Ao EF:', ...ex);
@@ -1775,7 +2252,7 @@ function analyze(text, opts) {
   // Outras seções com #
   for (const s of by('OTHER')) {
     const body = allText(s);
-    if (!body.length) continue;
+    if (!body.length && !squash(s.title || '')) continue;
     const t = '# ' + foldA(s.title) === '# ' + s.title.toUpperCase() ? s.title.toUpperCase() : s.title.toUpperCase();
     add('other', [`# ${t}:` + (s.inline ? ' ' + squash(s.inline) : '')].concat(s.lines.filter(x => typeof x === 'string').map(x => x.trim())));
     pontos.push(`Seção fora do esqueleto mantida antes da conduta: "# ${t}"`);
@@ -1934,8 +2411,9 @@ function mergeExam(oldLines, newTexts, hoje, pontos) {
         x.used = true;
         const vol = x.text.match(/(\d+(?:[.,]\d+)?)\s*(?:ml|cc)\b/i);
         const hasLoc = (low(x.text).match(DRAIN_LOC) || []).length;
-        const shortish = x.text.split(/\s+/).length <= 7;
-        if (vol && shortish && !(hasLoc && x.text.split(/\s+/).length > 5)) {
+        const bare = x.text.replace(/\bcom d[ée]bito de\b|\bde aspecto\b/gi, ' ').trim();
+        const shortish = bare.split(/\s+/).length <= 7;
+        if (vol && shortish && !(hasLoc && bare.split(/\s+/).length > 5)) {
           let t = o.text;
           if (/\d+(?:[.,]\d+)?\s*(?:ml|cc)\b/i.test(t)) t = t.replace(/\d+(?:[.,]\d+)?\s*(?:ml|cc)\b/i, vol[1] + ' mL');
           else t += ` com débito de ${vol[1]} mL`;
@@ -1959,7 +2437,7 @@ function mergeExam(oldLines, newTexts, hoje, pontos) {
   else if (kept.length) pontos.push('EF: nenhum achado novo de exame; o Ao EF ficou igual ao da evolução anterior — reexamine antes de colar.');
   return out.map(x => x.text);
 }
-function dateKeyOfLine(l) { const m = l.match(/(\d{2})\/(\d{2})\/(\d{2})/); return m ? +m[3] * 10000 + +m[2] * 100 + +m[1] : 999999; }
+function dateKeyOfLine(l) { const m = l.match(/(\d{2})\/(\d{2})\/(\d{2})(?!\d)/); if (m) return (2000 + +m[3]) * 10000 + +m[2] * 100 + +m[1]; const n = l.match(/(?<![\d/])(\d{2})\/(\d{4})(?!\d)/); return n ? +n[2] * 10000 + +n[1] * 100 : 99999999; }
 function unionLines(a, b, sortByDate) {
   const seen = new Set(), out = [];
   for (const l of a.concat(b)) if (!seen.has(l)) { seen.add(l); out.push(l); }
@@ -2029,7 +2507,7 @@ function update(baseText, dailyText, opts) {
   const flat = k => ({ inline: '', lines: by(k).flatMap(x => [x.inline].concat(x.lines)).filter(Boolean) });
   if (by('LABS').length) addTo('labs', TITLES.LABS, labRows(flat('LABS'), hoje, pontos), true);
   if (by('MICRO').length) addTo('micro', TITLES.MICRO, microLines(flat('MICRO'), hoje), true);
-  if (by('IMG').length) addTo('img', TITLES.IMG, by('IMG').flatMap(x => imgEntries(x, hoje, pontos)), true);
+  if (by('IMG').length) addTo('img', TITLES.IMG, by('IMG').flatMap(x => imgEntries(x, hoje, pontos)).map(x => x.l), true);
   if (by('ATB').length) addTo('atb', TITLES.ATB, atbLines(flat('ATB'), hoje, pontos), false, l => (l.match(/^- ([\p{L}+ ]+?)(?=\s+\d|\s+D\d|\s+–|$)/u) || [])[1]);
   if (by('AVAL').length) addTo('aval', TITLES.AVAL, avalLines(flat('AVAL'), hoje), false);
   // FAST HUG
@@ -2087,7 +2565,7 @@ const iarow = $('iarow'), prev = $('prev'), hint = $('hint'), foot = $('foot'), 
 const dia = $('dia'), leito = $('leito'), manter = $('manter'), tabBase = $('tab-base'), tabDia = $('tab-dia'), panBase = $('pan-base'), panDia = $('pan-dia'), diaDot = $('diaDot'), vseg = $('vseg');
 const hasDia = () => !!dia.value.trim();
 let want = 'full';
-const AI_URL = 'https://claude.ai/artifact/X2Xkopkz4TfqWzqgFSkaVw', GH_URL = 'https://viniciosjacinto-cmyk.github.io/Marcosveanholi/padroniza-prontuario/', HUB_URL = '../ferramentas/', BUILD = '20261211-2309';
+const AI_URL = 'https://claude.ai/artifact/X2Xkopkz4TfqWzqgFSkaVw', GH_URL = 'https://viniciosjacinto-cmyk.github.io/Marcosveanholi/padroniza-prontuario/', HUB_URL = '../ferramentas/', BUILD = '20261213-1849';
 if (HUB_URL && !/__HUB/.test(HUB_URL) && !document.documentElement.classList.contains('embed')) $('hubLink').hidden = false;
 const iaLink = $('iaLink'), ghRow = $('ghRow'), ghLink = $('ghLink');
 let SKILL = null;
@@ -2364,6 +2842,6 @@ window.addEventListener('ppc-dict', () => { if (!streaming) runLocal(); });
 runLocal();
 }
 </script>
-<script src="../ferramentas/dic-pt.js?v=3d31e954" async></script>
+<script src="../ferramentas/dic-pt.js?v=5e6baa1c" async></script>
 </body>
 </html>
