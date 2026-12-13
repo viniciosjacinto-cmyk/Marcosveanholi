@@ -434,6 +434,8 @@ function units(s) {
   });
   s = s.replace(/(\d)\s*x\s*(?:ao\s+|por\s+|\/\s*)?(?:dia|d)(?![\p{L}])/giu, '$1x/dia');
   s = s.replace(/(\d)(cp|cps|comp|caps|gts|gotas|amp|puffs?|jatos?)(?![\p{L}])/giu, '$1 $2');
+  // via depois da dose em maiúscula ("40 mg sc" → "40 mg SC")
+  s = s.replace(/(\d\s*(?:mg|mcg|g|mL|UI|cp|cps|comp|caps|gts|gotas|amp)(?:\s*\/\s*(?:kg|dia|h))?\s+)(sc|ev|iv|vo|im|sl|sne|sng|vr)(?![\p{L}])/gu, (m, a, v) => a + v.toUpperCase());
   return s;
 }
 /* lateralidade abreviada depois de estrutura anatômica: "hérnia inguinal E" -> esquerda (gênero pelo substantivo) */
@@ -647,6 +649,7 @@ const HEADERS = [].concat(
   H('ATB', 'word', ['ANTIMICROBIANOS', 'ANTIBIOTICOTERAPIA', 'ANTIBIOTICOS', 'ANTIBIOTICO']),
   H('ATB', 'abbr', ['ATBS', 'ATB']),
   H('AVAL', 'word', ['AVALIACOES DE OUTRAS ESPECIALIDADES', 'AVALIACOES DE OUTRAS EQUIPES', 'AVALIACOES', 'PARECERES', 'INTERCONSULTAS']),
+  H('PROF', 'word', ['PROFILAXIAS EM USO', 'PROFILAXIAS ATUAIS', 'PROFILAXIAS', 'PROFILAXIA']),
   H('EVOL', 'word', ['EVOLUCAO DIARIA', 'EVOLUCAO DO DIA', 'EVOLUCAO'], true),
   H('EVOL', 'colon', ['EVOL', 'EVO'], true),
   H('CTRL', 'word', ['CONTROLES', 'CONTROLE', 'DADOS VITAIS'], true),
@@ -660,7 +663,7 @@ const HEADERS = [].concat(
   H('ID', 'colon', ['ID'])
 ).sort((a, b) => b.alt.length - a.alt.length);
 const APFAM = new Set(['AP', 'MUC', 'ALERGIAS', 'ACX', 'HV', 'AF', 'DUM', 'APF', 'APP']);
-const NOROUTE = new Set(['HD', 'HPMA', 'QP', 'EVOL', 'REAVAL', 'RECONV', 'CD', 'AVAL', 'INTRAOP', 'ANATOMO', 'FASTHUG', 'OTHER', 'TRAUMA', 'TRAUMAX', 'ID']);
+const NOROUTE = new Set(['HD', 'HPMA', 'QP', 'EVOL', 'REAVAL', 'RECONV', 'CD', 'AVAL', 'INTRAOP', 'ANATOMO', 'FASTHUG', 'OTHER', 'TRAUMA', 'TRAUMAX', 'ID', 'PROF']);
 const STRICT = new Set(['HD', 'AVAL', 'IMG', 'INTRAOP', 'ANATOMO', 'FASTHUG', 'OTHER']);
 const CD_QUAL_CUE = /(?:^|\s)(?:C\/|COM|POR|CONFORME|DISCUTID|ORIENTAD|PRECEPTOR|DRA?\.?\s|PLANTONIST|STAFF|\()/;
 
@@ -680,6 +683,23 @@ function fuzzyHeader(line, FR, rest, ctx, hash, bullet) {
   const form = inline ? 'colon' : 'end';
   if (!acceptHeader(best.d, form, ctx, hash, bullet)) return null;
   return { key: best.d.key, alt: best.d.alt, form, qualifier: '', inline, hash, fuzzy: true };
+}
+/* "AVALIAÇÃO CLÍNICA MÉDICA 24/11:", "IC CM:", "CONDUTA (CLÍNICA MÉDICA):", "CONDUTA DA CARDIO:" — outra equipe (skill 5.11) */
+function teamHeader(line, F, ctx) {
+  if (/^\s*[-–—•*▪]\s/.test(line)) return null; // item de lista ("- IC CM: solicitada") é conduta da CG
+  const lead = F.match(/^\s*#*\s*/)[0];
+  const FR = F.slice(lead.length).replace(/\s*#+\s*$/, ''), R = line.slice(lead.length);
+  const SP = `(${SPECIALTIES})(?![A-Z0-9])`;
+  const PRE = '(?:DA\\s+|DO\\s+|DE\\s+|PELA\\s+|PELO\\s+|COM\\s+A\\s+)?(?:EQUIPE\\s+(?:DA\\s+|DE\\s+|DO\\s+)?)?';
+  const TAIL = '\\s*(\\((?!\\s*\\d{1,2}\\/)[^)]*\\))?\\s*(?:EM\\s+)?(\\(?\\d{1,2}\\/\\d{1,2}(?:\\/\\d{2,4})?\\)?)?\\s*(\\((?!\\s*\\d{1,2}\\/)[^)]*\\))?\\s*(?:[:\\-–—]\\s*|$)';
+  let kind = 'eval';
+  let m = FR.match(new RegExp(`^(?:AVALIACAO|AVAL\\.?|PARECER|RESPOSTA(?:\\s+DA)?\\s+(?:IC|INTERCONSULTA)|IC|INTERCONSULTA|RECOMENDACOES|ORIENTACOES|SUGESTOES)\\s+${PRE}${SP}${TAIL}`));
+  if (!m) { kind = 'cd'; m = FR.match(new RegExp(`^(?:CONDUTAS?|CDS?|PLANO(?:\\s+TERAPEUTICO)?)\\s*\\(?\\s*${PRE}${SP}\\s*\\)?${TAIL}`)); }
+  if (!m) return null;
+  if (kind === 'eval' && ctx === 'CD' && !lead.includes('#') && !m[3] && /\p{Ll}/u.test(R.slice(0, m[0].length))) return null; // "Parecer CM: aguardo" dentro da conduta
+  const at = FR.indexOf(m[1], FR.indexOf(' ') > 0 ? 0 : 0);
+  const sl = (g) => g ? R.substr(FR.indexOf(g), g.length) : '';
+  return { kind, spec: R.substr(at, m[1].length), via: sl(m[2]), date: sl(m[3]), via2: sl(m[4]), inline: R.slice(m[0].length).replace(/\s*#+\s*$/, '') };
 }
 function matchHeader(line, F, ctx) {
   const lead = line.match(/^(\s*)(#+\s*)?([-–—•·*▪]\s+)?/);
@@ -881,7 +901,35 @@ function parse(text, hoje, pontos, mode) {
       if (!matchHeader(line, F, 'TOP')) { top.keep.push(line); keepMode = true; continue; }
     }
     const ctx = cur ? cur.key : 'TOP';
+    // avaliação/conduta de outra equipe (skill 5.11): vai para # AVALIAÇÕES, literal — nunca vira conduta da CG
+    const th = teamHeader(line, F, ctx);
+    if (th) {
+      const entry = `${th.spec}${th.via ? ' ' + th.via : ''}${th.date ? ' ' + th.date : ''}${th.via2 ? ' ' + th.via2 : ''}:`;
+      const same = x => x && x.key === 'AVAL' && x.team && foldA(x.team) === foldA(th.spec);
+      if (th.kind === 'cd') {
+        let av = same(cur) ? cur : [...secs].reverse().find(same);
+        if (av) cur = av; else av = push({ key: 'AVAL', inline: '', lines: [entry], team: th.spec });
+        av.teamCd = true; av.entryOpen = false;
+        for (const it of th.inline.split(/\s*;\s*/).filter(x => x.trim())) addLine('- ' + it.trim());
+        if (!pontos.some(x => x.startsWith(`Conduta da equipe ${th.spec}`))) pontos.push(`Conduta da equipe ${th.spec} foi para # AVALIAÇÕES, como veio — não entra na conduta da Cirurgia Geral`);
+      } else {
+        const av = push({ key: 'AVAL', inline: '', lines: [entry + (th.inline.trim() ? ' ' + th.inline.trim() : '')], team: th.spec });
+        av.entryOpen = true; av.teamCd = false;
+      }
+      continue;
+    }
     let h = matchHeader(line, F, ctx);
+    // "CONDUTA:" sem autor logo depois da avaliação de outra equipe: é dela se a nota tem outra conduta depois (a da CG)
+    if (h && h.key === 'CD' && cur && cur.key === 'AVAL' && cur.team && !/DRA?\.?\s|PRECEPTOR|PLANTONIST|STAFF|CIRURGIA GERAL|\bCG\b/.test(foldA(h.qualifier || ''))) {
+      const later = lines.some((x, j) => j !== i && /^\s*#*\s*(?:CONDUTAS?|CDS?)(?![A-Z])/.test(foldA(x)) && !teamHeader(x, foldA(x), 'CD')); // outra conduta na nota (antes ou depois) = a da CG
+      if (later) {
+        cur.teamCd = true; cur.entryOpen = false;
+        for (const it of (h.inline || '').split(/\s*;\s*/).filter(x => x.trim())) addLine('- ' + it.trim());
+        if (!pontos.some(x => x.startsWith(`Conduta da equipe ${cur.team}`))) pontos.push(`Conduta da equipe ${cur.team} foi para # AVALIAÇÕES, como veio — não entra na conduta da Cirurgia Geral`);
+        continue;
+      }
+      pontos.push(`Conduta logo depois da avaliação da ${cur.team} entrou como conduta da Cirurgia Geral — confira se não é da ${cur.team}`);
+    }
     if (h && h.key === 'OTHER') {
       // "# texto" que é conteúdo, não título
       const body = squash(line.replace(/^\s*#+\s*/, '').replace(/\s*#+\s*$/, ''));
@@ -956,7 +1004,24 @@ function parse(text, hoje, pontos, mode) {
       const w = squash(line).split(/\s+/).length;
       if (w >= 10 && /[.!?]\s|[.!?]$/.test(line.trim()) && !/^\s*(?:[-–>•*]|>>)/.test(line)) { push({ key: 'HPMA', inline: '', lines: [line], routed: true }); pontos.push('HPMA: parágrafo sem título depois do HD tratado como HPMA — confira'); continue; }
     }
+    if (cur && ['HPMA', 'EVOL', 'REAVAL', 'RECONV', 'QP'].includes(cur.key) && mode !== 'daily') {
+      const tm = line.match(/^\s*#*\s*([\p{L}][\p{L}\s\/().-]{1,40}?)\s*:\s*$/u);
+      if (tm) {
+        const T = foldA(tm[1]).trim();
+        let nx = i + 1; while (nx < lines.length && !lines[nx].trim()) nx++;
+        const caps = !/\p{Ll}/u.test(tm[1]), list = nx < lines.length && /^\s*[-•*]\s/.test(lines[nx]);
+        const EXAM = /^(ABD|ABDOME|AR|ACV|AP|EXT|EXTREMIDADES|NEURO|NEUROLOGICO|FO|DRENOS?|OSTOMIAS?|GERAL|PELE|MMII|MMSS|TR|TOQUE RETAL|SSVV|SINAIS VITAIS|CABECA E PESCOCO|TORAX|ESTOMIA)$/;
+        if ((caps || list) && T.split(/\s+/).length <= 5 && !EXAM.test(T)) { push({ key: 'OTHER', alt: '', form: 'hash', qualifier: '', title: squash(tm[1]), inline: '', lines: [] }); continue; }
+      }
+    }
     if (!cur) { top.unclassified.push(line); continue; }
+    if (cur.key === 'AVAL' && cur.team) { // texto da avaliação continua a entrada; item vira item da equipe
+      const bullet = /^\s*[-–—•*▪]\s/.test(line);
+      if (cur.entryOpen && !bullet) { cur.lines[0] = squash(cur.lines[0] + ' ' + line.trim()); continue; }
+      cur.entryOpen = false;
+      addLine(bullet ? line : '- ' + line.trim());
+      continue;
+    }
     addLine(line);
   }
   return { secs, top };
@@ -1105,6 +1170,43 @@ function diffBracket(d) {
   if (!parts.length && nl == null) return '';
   return '[' + parts.join(' | ') + (nl != null ? (parts.length ? ' || ' : '') + 'N/L ' + nl : '') + ']';
 }
+/* origem do exame (skill 5.6): "- 18/11/26 (externo, UPA): " — nunca o próprio HSP */
+const SEC_MARK = '\u0002SEC\u0002';
+const ORIG_EXT = /(?<![\p{L}])(?:(?:hospital|servi[cç]o|unidade|local)\s+de\s+origem|externos?|ext\.?|de fora|fora|trazid[oa]s?|outro servi[cç]o|origem)(?![\p{L}])/iu;
+const ORIG_PLACE = /(?<![\p{L}])(?:upa|ama|ubs|pronto[- ]socorro|pronto[- ]atendimento|hospital|hosp\.|santa casa|cl[ií]nica|laborat[oó]rio|hm|hge|ame)(?![\p{L}])/iu;
+const ORIG_HOME = /(?<![\p{L}])(?:hsp|hospital s[aã]o paulo|epm|unifesp|aqui|nossos?|internos?|da interna[cç][aã]o)(?![\p{L}])/iu;
+const PLACE_ACR = new Set(['UPA', 'AMA', 'UBS', 'PS', 'PA', 'HM', 'HGE', 'AME', 'SUS', 'HC', 'HU', 'II', 'III', 'IV', 'SP', 'ABC', 'CAPS']);
+function placeCase(t) {
+  t = squash(t);
+  const allCaps = !/\p{Ll}/u.test(t);
+  return t.split(' ').map((w, i) => {
+    const U = w.toUpperCase();
+    if (PLACE_ACR.has(U.replace(/[^A-Z]/g, ''))) return U;
+    if (!allCaps) return w;
+    if (i && /^(de|da|do|dos|das|e)$/i.test(w)) return w.toLowerCase();
+    return w.charAt(0) + w.slice(1).toLowerCase();
+  }).join(' ');
+}
+/* "(EXTERNO - UPA Vila Mariana)" → "externo, UPA Vila Mariana"; "(ext)" → "externo"; "(Hospital X)" → "externo, Hospital X" */
+function normOrigin(extra) {
+  const t = squash(extra || '');
+  if (!t || ORIG_HOME.test(t)) return { extra: t, ext: false };
+  if (!ORIG_EXT.test(t) && !ORIG_PLACE.test(t)) return { extra: t, ext: false };
+  const parts = t.split(/\s*(?:,|;|\s[-–]\s|\/)\s*/).map(x => x.trim()).filter(Boolean);
+  const keep = [];
+  for (const x of parts) {
+    const y = x.replace(new RegExp(ORIG_EXT.source, 'giu'), ' ').replace(/^\s*(?:d[aeo]s?|na|no)\s+/i, '').trim();
+    if (y) keep.push(/^\d{1,2}[h:]\d{2}$/.test(y) ? y : placeCase(y));
+  }
+  return { extra: ['externo'].concat(keep).join(', '), ext: true };
+}
+const labHeadDate = s => { // "EXAMES EXTERNOS (25/11):", "EXAMES DE ENTRADA (UPA 25/11):"
+  const q = (s.qualifier || '').replace(/^\s*\(|\)\s*$/g, '');
+  const m = q.match(/(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)/);
+  if (!m) return '';
+  const rest = squash(q.replace(m[0], ' ').replace(/[-–,;:]+/g, ' '));
+  return m[1] + (rest ? ` (${rest})` : '') + ':';
+};
 function labRows(sec, hoje, pontos) {
   const raw = [];
   if (sec.inline) raw.push(sec.inline);
@@ -1113,17 +1215,41 @@ function labRows(sec, hoje, pontos) {
   let curRow = null;
   const GROUP = '(?:lab(?:s|oratorio|oratoriais|oratorial)?|exames?(?:\\s+(?:laboratoriais|de sangue|externos?|complementares))?|sangue|bioquimica|hemograma|urina|gasometria|marcadores(?:\\s+tumorais)?|marcadores\\s+de\\s+\\w+|sorologias?|coagulograma|eletrolitos|funcao\\s+(?:renal|hepatica|tireoidiana)|enzimas\\s+(?:hepaticas|pancreaticas|cardiacas)|perfil\\s+\\w+|provas\\s+de\\s+\\w+|hepatograma|lipidograma|cinetica\\s+do\\s+ferro)';
   const LAB_LABEL = new RegExp(`^${GROUP}\\s*[:\\-–]?\\s*`, 'i');
-  let pendingDate = null, midDate = false;
+  let pendingDate = null, midDate = false, pendingExt = null, pendingFrom = null;
+  const DT = '\\(?\\s*(\\d{1,2})\\/(\\d{1,2})(?:\\/(\\d{2,4}))?\\s*\\)?';
+  const EXT_LABEL = new RegExp(`^(?:(?:exames?|labs?|laboratoriais|laboratorio)\\s+)?((?:externos?|ext\\.?|de fora|da origem|de origem|trazidos?)(?:\\s*[-–(]\\s*[^:()\\d]{2,40}?\\)?)?|(?:d[ao]\\s+|na\\s+|no\\s+)?(?:upa|ama|ubs|hospital|santa casa)(?:\\s+[^:()\\d]{1,40}?)?)\\s*(?:${DT})?\\s*:?$`, 'iu');
+  const HOME_LABEL = new RegExp(`^(?:(?:exames?|labs?)\\s+)?(?:d[oa]\\s+)?(?:hsp|hospital s[aã]o paulo|internos?|aqui|nossos?|da interna[cç][aã]o|hsp\\/epm|epm|unifesp)\\s*(?:${DT})?\\s*:?$`, 'iu');
+  const DATE_ONLY = new RegExp(`^${DT}\\s*(?:[(\\[]([^)\\]]*)[)\\]])?\\s*[:\\-–—]?$`);
+  let pendingExtra = '';
   for (let line of raw) {
-    let ext = false;
+    if (line === SEC_MARK) { pendingDate = null; pendingExt = null; pendingFrom = null; pendingExtra = ''; curRow = null; continue; }
+    let ext = false, rowOrig = null;
     if (line.startsWith(EXT_MARK)) { ext = true; line = line.slice(EXT_MARK.length); }
     line = line.replace(/^\s*(?:[-–—•*>#]+\s*)+/, '').trim();
     if (!line) continue;
+    // rótulo de origem sozinho ("EXTERNOS:", "UPA Vila Mariana (25/11):", "HSP:"): vale para as linhas seguintes
+    { const L0 = line.replace(/[:\s]+$/, '');
+      let em = L0.match(EXT_LABEL);
+      if (em && !countAnalytes(foldA(L0))) { pendingExt = normOrigin(em[1]).extra || 'externo'; if (!/^externo/.test(pendingExt)) pendingExt = 'externo, ' + pendingExt; pendingDate = em[2] ? mkDate(em[2], em[3], em[4], hoje) : null; pendingFrom = null; continue; }
+      em = L0.match(HOME_LABEL);
+      if (em && !countAnalytes(foldA(L0))) { pendingExt = null; pendingDate = em[1] ? mkDate(em[1], em[2], em[3], hoje) : null; pendingFrom = null; continue; }
+      em = line.match(DATE_ONLY);
+      if (em && mkDate(em[1], em[2], em[3], hoje)) {
+        pendingDate = mkDate(em[1], em[2], em[3], hoje); pendingFrom = null; pendingExtra = '';
+        if (em[4]) { const no = normOrigin(em[4]); if (no.ext) pendingExt = no.extra; else pendingExtra = squash(em[4]); }
+        continue;
+      } }
+    // origem antes da data ("Externos 25/11: …", "UPA Vila Mariana 25/11: …")
+    { const om = line.match(/^(?:(?:exames?|labs?)\s+)?(externos?|ext\.?|(?:upa|ama|ubs|hospital|santa casa)(?:\s+[^\d:()|;]{1,40}?)?)\s*[:\-–]?\s*(?=\(?\d{1,2}\/\d{1,2})/iu);
+      if (om) { rowOrig = normOrigin(om[1].trim()); if (!rowOrig.ext) rowOrig = { extra: 'externo, ' + placeCase(om[1]), ext: true }; line = line.slice(om[0].length); } }
+    // origem no fim ("Hb 12,7 - externo", "… (externo)")
+    { const tm = line.match(/\s*(?:[-–,;|]\s*|\(\s*)(externos?|ext\.?)\s*\)?\s*\.?\s*$/iu);
+      if (tm && tm.index > 0) { rowOrig = rowOrig || { extra: 'externo', ext: true }; line = line.slice(0, tm.index); } }
     // rótulo de grupo sozinho ("MARCADORES TUMORAIS", "Coagulograma 10/12:"): não é exame; a data dele vale para a linha seguinte
     { const F0 = low(line).replace(/[:\s]+$/, '');
       const gm = F0.match(new RegExp(`^${GROUP}(?:\\s*\\(?\\s*(\\d{1,2})\\/(\\d{1,2})(?:\\/(\\d{2,4}))?\\s*\\)?)?$`));
       if (gm) { pendingDate = gm[1] ? mkDate(gm[1], gm[2], gm[3], hoje) : null; continue; } }
-    { const lm = low(line).match(LAB_LABEL); if (lm && /^\(?\s*\d{1,2}\/\d{1,4}/.test(line.slice(lm[0].length))) line = line.slice(lm[0].length); }
+    { const lm = low(line).match(LAB_LABEL); if (lm && /^\(?\s*\d{1,2}\/\d{1,4}/.test(line.slice(lm[0].length))) { if (/extern/.test(lm[0])) rowOrig = rowOrig || { extra: 'externo', ext: true }; line = line.slice(lm[0].length); } }
     // data no meio da linha, logo depois do nome ("CEA 10/09 2,6 | CA 19-9 25,7"): é a data da coleta
     if (!/^\(?\s*\d{1,2}\/\d{1,4}/.test(line)) {
       const ds = [...line.matchAll(/(?<![\d\/.,])(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?![\d\/])/g)].filter(m => mkDate(m[1], m[2], m[3], hoje));
@@ -1131,7 +1257,10 @@ function labRows(sec, hoje, pontos) {
         const m = ds[0];
         line = `${m[0]}: ` + (line.slice(0, m.index) + line.slice(m.index + m[0].length)).replace(/\s{2,}/g, ' ').replace(/\s*:\s*(?=\d)/, ' ');
         midDate = true;
-      } else if (!ds.length && pendingDate && countAnalytes(foldA(line)) >= 1) line = `${dS(pendingDate)}: ` + line;
+      } else if (!ds.length && pendingDate && countAnalytes(foldA(line)) >= 1) {
+        if (curRow && pendingFrom === pendingDate && curRow.o && dK(curRow.o) === dK(pendingDate)) { curRow.text += ' | ' + line; continue; }
+        line = `${dS(pendingDate)}${pendingExtra ? ` (${pendingExtra})` : ''}: ` + line; pendingFrom = pendingDate;
+      }
     }
     let L = low(line);
     const kw = L.match(/^(gaso\w*(?:\s+(?:a|v|art\w*|ven\w*))?|gasometria\s+\w+|u1|urina\s+(?:tipo\s+)?(?:1|i)|eas)\s*\(?\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?\s*\)?\s*[:\-–—]?\s*/);
@@ -1142,13 +1271,18 @@ function labRows(sec, hoje, pontos) {
       const o = leadM ? mkMonth(leadM[1], leadM[2]) : mkDate(lead[1], lead[2], lead[3], hoje);
       let rest = line.slice(lead[0].length);
       let extra = '';
-      const par = rest.match(/^\s*\(([^)]*)\)/);
+      const par = rest.match(/^\s*[(\[]([^)\]]*)[)\]]/);
       if (par) { extra = par[1]; rest = rest.slice(par[0].length); }
       const tm = rest.match(/^\s*(?:às\s+|as\s+|-\s*)?(\d{1,2})[h:](\d{2})\b/i);
       if (tm && !extra) { extra = `${p2(tm[1])}h${tm[2]}`; rest = rest.slice(tm[0].length); }
       else if (extra && /^\s*\d{1,2}[h:]\d{2}\s*$/.test(extra)) extra = extra.replace(/^\s*(\d{1,2})[h:](\d{2})\s*$/, (m, a, b) => `${p2(a)}h${b}`);
       rest = rest.replace(/^\s*[:\-–—]\s*/, '');
-      curRow = { o, extra, text: rest, ext, midDate };
+      { const om = rest.match(/^(?:(?:exames?|labs?)\s+)?(externos?|ext\.?|de fora|da origem|de origem|trazidos?)(?![\p{L}])\s*[:\-–—]?\s*/iu) || rest.match(/^(?:(?:exames?|labs?)\s+(?:d[aeo]s?\s+|na\s+|no\s+)?)?((?:upa|ama|ubs|hospital|hosp\.|santa casa|cl[ií]nica)(?:\s+[^:|;\d]{1,40}?)?)\s*[:\-–—]\s*/iu);
+        if (om) { const no = normOrigin(om[1]); rowOrig = no.ext ? no : { extra: 'externo, ' + placeCase(om[1]), ext: true }; rest = rest.slice(om[0].length); } }
+      if (extra) { const no = normOrigin(extra); if (no.ext) { extra = no.extra; rowOrig = null; ext = true; } }
+      if (rowOrig) { extra = extra ? rowOrig.extra + ', ' + extra : rowOrig.extra; ext = true; }
+      else if (pendingExt && !/extern/i.test(extra)) { extra = extra ? pendingExt + ', ' + extra : pendingExt; ext = true; }
+      curRow = { o, extra, text: rest, ext, midDate, extExplicit: /extern/i.test(extra) };
       midDate = false;
       rows.push(curRow);
     } else if (curRow && /^(?:diferencial\s*:?\s*)?(?:(?:seg\w*|bast\w*|neutr\w*|linf\w*|n\/l|blast\w*|mielo\w*|meta\w*|eos\w*|mono\w*|baso\w*)\s*[:=]?\s*\d+(?:[.,]\d+)?\s*%?\s*[,;|/]?\s*){1,}$/.test(L)) {
@@ -1171,9 +1305,9 @@ function labRows(sec, hoje, pontos) {
   }
   for (const r of rows) if (r.undated) pontos.push(`Labs ${dS(r.o)}: ${r.undated.join(' e ')} ${r.undated.length > 1 ? 'vieram' : 'veio'} sem data — ${r.undated.length > 1 ? 'entraram' : 'entrou'} na data da linha de cima; confira`);
   // externos: as coletas da data do 1º exame trazido (as datas seguintes costumam ser do hospital)
-  const firstExt = rows.find(r => r.ext && r.o);
+  const firstExt = rows.find(r => r.ext && r.o && !r.extExplicit);
   for (const r of rows) {
-    if (!r.ext || !r.o || !firstExt || dK(r.o) !== dK(firstExt.o)) continue;
+    if (r.extExplicit || !r.ext || !r.o || !firstExt || dK(r.o) !== dK(firstExt.o)) continue;
     if (!/extern/i.test(r.extra)) r.extra = r.extra ? 'externo, ' + r.extra : 'externo';
   }
   const out = [], seen = new Set();
@@ -1900,7 +2034,7 @@ function atbLines(sec, hoje, pontos) {
 const SPECIALTIES = 'ORTOPEDIA|ORTO|NEUROCIRURGIA|NCR|NEUROCRUE|TELENEURO|NEUROLOGIA|NEURO|UROLOGIA|URO|CIRURGIA VASCULAR|VASCULAR|CARDIOLOGIA|CARDIO|CLINICA MEDICA|CM|NEFROLOGIA|NEFRO|GASTROCIRURGIA|GASTROCLINICA|GASTROENTEROLOGIA|GASTRO|HEPATOLOGIA|HEPATO|INFECTOLOGIA|INFECTO|CCIH|PSIQUIATRIA|PSIQ|GINECOLOGIA|GO|OBSTETRICIA|PEDIATRIA|UTI|ANESTESIOLOGIA|ANESTESIO|ANESTESIA|CIRURGIA PLASTICA|PLASTICA|CIRURGIA TORACICA|TORACICA|CABECA E PESCOCO|CCP|OFTALMOLOGIA|OFTALMO|OTORRINOLARINGOLOGIA|OTORRINO|ORL|DERMATOLOGIA|DERMATO|HEMATOLOGIA|HEMATO|ONCOLOGIA CLINICA|ONCOLOGIA|ONCO|ENDOCRINOLOGIA|ENDOCRINO|REUMATOLOGIA|REUMATO|PNEUMOLOGIA|PNEUMO|GERIATRIA|CUIDADOS PALIATIVOS|PALIATIVOS|COLOPROCTOLOGIA|PROCTOLOGIA|CIRURGIA DO APARELHO DIGESTIVO|TRANSPLANTE|TX|BUCOMAXILO|BMF|CTBMF|NUTRICAO|NUTROLOGIA|FISIOTERAPIA|SERVICO SOCIAL|PSICOLOGIA|RADIOLOGIA INTERVENCIONISTA|RADIO INTERVENCAO|ENDOSCOPIA|CIRURGIA PEDIATRICA|CIPE|MASTOLOGIA|DOR';
 function avalLines(sec, hoje) {
   const out = [];
-  const re = new RegExp(`^(${SPECIALTIES})(?![A-Z0-9])\\s*(\\([^)]*\\))?\\s*(?:EM\\s+)?(\\(?\\d{1,2}\\/\\d{1,2}(?:\\/\\d{2,4})?\\)?)?\\s*(\\([^)]*\\))?\\s*[:\\-–—]\\s*`);
+  const re = new RegExp(`^(${SPECIALTIES})(?![A-Z0-9])\\s*(\\((?!\\s*\\d{1,2}\\/)[^)]*\\))?\\s*(?:EM\\s+)?(\\(?\\d{1,2}\\/\\d{1,2}(?:\\/\\d{2,4})?\\)?)?\\s*(\\((?!\\s*\\d{1,2}\\/)[^)]*\\))?\\s*[:\\-–—]\\s*`);
   for (let l of allText(sec)) {
     l = l.trim();
     const b = stripBullet(l);
@@ -1917,7 +2051,8 @@ function avalLines(sec, hoje) {
     } else {
       let txt = b;
       if (isShout(txt)) txt = fixAccents(sentenceCase(txt));
-      out.push((/^\s*[-•*]/.test(l) || !out.length ? '- ' : '') + squash(fixTypos(txt)));
+      const item = /^\s*[-•*–]/.test(l) || !out.length;
+      out.push((item ? '- ' : '') + (item ? cap1(units(squash(fixTypos(txt)))) : squash(fixTypos(txt))));
     }
   }
   return out;
@@ -2033,6 +2168,47 @@ function cdRank(item, ic) {
   if (/^(alta|orient|retorno|atestado|receita|encaminh|forne[cç]o)/.test(f)) return 8;
   return null;
 }
+/* "PROFILAXIAS:" em bloco próprio entra na conduta da CG com droga, dose e via (é conduta: manter) */
+function injectProf(secs, cds, pontos, addOther) {
+  const pr = secs.filter(x => x.key === 'PROF');
+  if (!pr.length) { profFromFastHug(secs, cds, pontos); return; }
+  const list = pr.flatMap(x => [x.inline].concat(x.lines)).filter(l => typeof l === 'string' && l.trim()).map(l => stripBullet(l.trim()).replace(/[;.]\s*$/, '').replace(/^([\p{L}\s]{2,24}?)\s*:\s+/u, '$1 – '));
+  if (!list.length) return;
+  const txt = list.join(' / ');
+  const targets = cds.filter(x => x.key === 'CD');
+  if (!targets.length) { addOther(['# PROFILAXIAS:'].concat(list.map(l => '- ' + l))); pontos.push('Profilaxias: não havia conduta; ficaram em seção própria — confira'); return; }
+  const PROF_ITEM = /^\s*(?:[-•*]\s*)?((?:mantenho|manter|mantid[oa]s?|sigo com|segue com|em uso de)?\s*(?:as\s+)?profilaxias?(?:\s+(?:de\s+)?(?:tev|lamg|tvp|[uú]lcera de estresse|e\s+\S+)){0,3})\s*[.;:]?\s*$/iu;
+  for (const t of targets) {
+    for (let i = 0; i < t.lines.length; i++) {
+      const l = t.lines[i];
+      if (typeof l !== 'string') continue;
+      const m = l.match(PROF_ITEM);
+      if (m && !/\d/.test(l)) { t.lines[i] = '- \u0003' + cap1(m[1].trim()) + ': ' + txt; pontos.push('Profilaxias: doses do bloco "PROFILAXIAS" entraram no item da conduta'); return; }
+    }
+  }
+  targets[0].lines.push('- \u0003Profilaxias: ' + txt);
+  pontos.push('Profilaxias: estavam em bloco próprio; entraram na conduta da Cirurgia Geral com as doses — confira');
+}
+const PROF_DRUG = /(?<![\p{L}])(?:enoxaparina|clexane|heparina|hnf|fondaparinux|omeprazol|pantoprazol|esomeprazol|ranitidina|famotidina)(?![\p{L}])/iu;
+function profFromFastHug(secs, cds, pontos) {
+  // fontes, na ordem: FAST HUG (T e U) e bloco de prescrição/medicações; só droga de profilaxia com dose
+  const fh = secs.filter(x => x.key === 'FASTHUG').flatMap(x => [x.inline].concat(x.lines)).filter(l => typeof l === 'string').join(' | ');
+  const list = [];
+  let src = '';
+  for (const m of fh.matchAll(/(?:^|[|;]|\s)\s*([TU])\s*[-–:]\s*([^|;]+)/g)) { const v = squash(m[2]); if (/\d\s*(?:mg|ui|ml|g)\b/i.test(v)) { list.push(v); src = 'do FAST HUG (T/U)'; } }
+  if (!list.length) {
+    for (const o of secs.filter(x => x.key === 'OTHER' && /PRESCRI|MEDICA[CÇ]|MEDICAMENTO|EM USO/.test(foldA(x.title || '')))) {
+      for (const l of [o.inline].concat(o.lines)) { if (typeof l !== 'string') continue; const v = squash(stripBullet(l.trim())); if (PROF_DRUG.test(v) && /\d\s*(?:mg|ui|ml|g)\b/i.test(v)) { list.push(v); src = `do bloco "${squash(o.title)}"`; } }
+    }
+  }
+  if (!list.length) return;
+  const BARE = /^\s*(?:[-•*]\s*)?((?:mantenho|manter|mantid[oa]s?|sigo com|segue com)\s+(?:as\s+)?profilaxias?)\s*[.;:]?\s*$/i;
+  for (const t of cds.filter(x => x.key === 'CD')) for (let i = 0; i < t.lines.length; i++) {
+    const l = t.lines[i];
+    const m = typeof l === 'string' && l.match(BARE);
+    if (m) { t.lines[i] = '- \u0003' + cap1(m[1]) + ': ' + list.join(' / '); pontos.push(`Profilaxias: doses tiradas ${src} para o item da conduta — confira`); return; }
+  }
+}
 function cdItems(sec, hoje, ic) {
   const raw = [];
   const src = allText(sec);
@@ -2045,6 +2221,7 @@ function cdItems(sec, hoje, ic) {
     if (/^\s*[-=_~*]{3,}\s*$/.test(l)) { if (raw.some(x => x.b === blk)) { seps[blk] = l.trim(); blk++; } continue; }
     let line = stripBullet(l.trim());
     if (!line) continue;
+    if (line.startsWith('\u0003')) { gid++; raw.push({ t: line.slice(1), g: gid, b: blk }); continue; } // item montado (profilaxias): não se divide
     if (shout) line = sentenceCase(line);
     // frases separadas por ponto viram itens ("Internação. Solicito USG."), salvo a comunicação que fecha a frase anterior
     const CDN0 = /^(alta|dieta|jejum|sintom|analgesia|hidrata|deambula|curativo|orienta|retorno|reavalia|profilaxia|fisioterapia|tcle|apa\b|aviso|reserva|vigil|cuidados|observa|interna|transfer|seguimento|antibiotic|atb\b|programa|repouso|sng|svd|dreno|labs?\b|exames|usg|tc\b|rx\b|eda\b|cpre|parecer|interconsulta|reconcilia)/;
@@ -2382,7 +2559,7 @@ function analyze(text, opts) {
   // Labs
   const labs = by('LABS');
   if (labs.length) {
-    const merged = { inline: '', lines: labs.flatMap(s => [s.inline].concat(s.lines).filter(Boolean).map(l => s.ext && typeof l === 'string' ? EXT_MARK + l : l)) };
+    const merged = { inline: '', lines: labs.flatMap((s, i) => (i ? [SEC_MARK] : []).concat([labHeadDate(s)], [s.inline], s.lines).filter(Boolean).map(l => s.ext && typeof l === 'string' && l !== SEC_MARK ? EXT_MARK + l : l)) };
     const rows = labRows(merged, hoje, pontos);
     if (rows.length) add('labs', [TITLES.LABS].concat(rows));
   }
@@ -2462,9 +2639,11 @@ function analyze(text, opts) {
   const merged = [];
   for (const s of tail) {
     const prev = merged[merged.length - 1];
-    if (s.key === 'CD' && prev && prev.key === 'CD') { if (!prev.qualifier && s.qualifier) prev.qualifier = s.qualifier; prev.lines = prev.lines.concat([s.inline], s.lines); }
+    const sameQ = prev && (!prev.qualifier || !s.qualifier || foldA(prev.qualifier).replace(/[^A-Z]/g, '') === foldA(s.qualifier).replace(/[^A-Z]/g, ''));
+    if (s.key === 'CD' && prev && prev.key === 'CD' && sameQ) { if (!prev.qualifier && s.qualifier) prev.qualifier = s.qualifier; prev.lines = prev.lines.concat([s.inline], s.lines); }
     else merged.push({ key: s.key, qualifier: s.qualifier, inline: s.inline, lines: s.lines.slice(), exam: s.exam });
   }
+  injectProf(secs, merged, pontos, x => add('other', x));
   let hasCD = false;
   for (const s of merged) {
     if (s.key === 'CD') {
@@ -2711,7 +2890,7 @@ function update(baseText, dailyText, opts) {
     b.lines = [title].concat(unionLines(base, lines, sortDate));
   };
   const flat = k => ({ inline: '', lines: by(k).flatMap(x => [x.inline].concat(x.lines)).filter(Boolean) });
-  if (by('LABS').length) addTo('labs', TITLES.LABS, labRows(flat('LABS'), hoje, pontos), true);
+  if (by('LABS').length) addTo('labs', TITLES.LABS, labRows({ inline: '', lines: by('LABS').flatMap((s, i) => (i ? [SEC_MARK] : []).concat([labHeadDate(s)], [s.inline], s.lines).filter(Boolean).map(l => s.ext && typeof l === 'string' && l !== SEC_MARK ? EXT_MARK + l : l)) }, hoje, pontos), true);
   if (by('MICRO').length) addTo('micro', TITLES.MICRO, microLines(flat('MICRO'), hoje), true);
   if (by('IMG').length) addTo('img', TITLES.IMG, by('IMG').flatMap(x => imgEntries(x, hoje, pontos)).map(x => x.l), true);
   if (by('ATB').length) addTo('atb', TITLES.ATB, atbLines(flat('ATB'), hoje, pontos), false, l => (l.match(/^- ([\p{L}+ ]+?)(?=\s+\d|\s+D\d|\s+–|$)/u) || [])[1]);
@@ -2729,9 +2908,20 @@ function update(baseText, dailyText, opts) {
   const mergedT = [];
   for (const sx of tailSecs) {
     const prev = mergedT[mergedT.length - 1];
-    if (sx.key === 'CD' && prev && prev.key === 'CD') { prev.lines = prev.lines.concat([sx.inline], sx.lines); if (!prev.qualifier && sx.qualifier) prev.qualifier = sx.qualifier; }
+    const sameQ = prev && (!prev.qualifier || !sx.qualifier || foldA(prev.qualifier).replace(/[^A-Z]/g, '') === foldA(sx.qualifier).replace(/[^A-Z]/g, ''));
+    if (sx.key === 'CD' && prev && prev.key === 'CD' && sameQ) { prev.lines = prev.lines.concat([sx.inline], sx.lines); if (!prev.qualifier && sx.qualifier) prev.qualifier = sx.qualifier; }
     else mergedT.push({ key: sx.key, qualifier: sx.qualifier, inline: sx.inline, lines: sx.lines.slice(), exam: sx.exam });
   }
+  injectProf(secs, mergedT, pontos, x => newTail.push(x));
+  // "Mantenho profilaxias" de hoje sem dose: as doses vêm da conduta anterior (é a mesma profilaxia mantida)
+  { const prevLine = blk('tail').flatMap(b => b.lines).find(l => /^-\s.*profilaxias?[^:\d]*:\s*\S.*\d/i.test(l));
+    if (prevLine && !secs.some(x => x.key === 'PROF')) {
+      const list = prevLine.replace(/^-\s.*?profilaxias?[^:\d]*:\s*/i, '');
+      for (const t of mergedT.filter(x => x.key === 'CD')) for (let i = 0; i < t.lines.length; i++) {
+        const l = t.lines[i];
+        if (typeof l === 'string' && /^\s*(?:[-•*]\s*)?(?:mantenho|manter|mantid[oa]s?|sigo com|segue com)\s+(?:as\s+)?profilaxias?\s*[.;:]?\s*$/i.test(l)) { t.lines[i] = '- \u0003' + cap1(stripBullet(l.trim()).replace(/[.;:\s]+$/, '')) + ': ' + list; pontos.push('Profilaxias: doses mantidas da conduta anterior — confira'); }
+      }
+    } }
   for (const sx of mergedT) {
     if (sx.key === 'CD') { const items = cdItems(sx, hoje, ic); if (items.length) newTail.push([cdTitle(sx.qualifier)].concat(items)); }
     else { const pp = prose(allText(sx).join(' '), hoje); const lines = [(sx.key === 'REAVAL' ? '# REAVALIAÇÃO: ' : '# RECONVOCAÇÃO: ') + pp]; const e2 = (sx.exam || []).flatMap(e => efLines(stripBullet(e), hoje, false)); if (e2.length) lines.push('Ao EF:', ...e2); newTail.push(lines); }
@@ -2771,7 +2961,7 @@ const iarow = $('iarow'), prev = $('prev'), hint = $('hint'), foot = $('foot'), 
 const dia = $('dia'), leito = $('leito'), manter = $('manter'), tabBase = $('tab-base'), tabDia = $('tab-dia'), panBase = $('pan-base'), panDia = $('pan-dia'), diaDot = $('diaDot'), vseg = $('vseg');
 const hasDia = () => !!dia.value.trim();
 let want = 'full';
-const AI_URL = 'https://claude.ai/artifact/X2Xkopkz4TfqWzqgFSkaVw', GH_URL = 'https://viniciosjacinto-cmyk.github.io/Marcosveanholi/padroniza-prontuario/', HUB_URL = '../ferramentas/', BUILD = '20261213-2016';
+const AI_URL = 'https://claude.ai/artifact/X2Xkopkz4TfqWzqgFSkaVw', GH_URL = 'https://viniciosjacinto-cmyk.github.io/Marcosveanholi/padroniza-prontuario/', HUB_URL = '../ferramentas/', BUILD = '20261213-2047';
 if (HUB_URL && !/__HUB/.test(HUB_URL) && !document.documentElement.classList.contains('embed')) $('hubLink').hidden = false;
 const iaLink = $('iaLink'), ghRow = $('ghRow'), ghLink = $('ghLink');
 let SKILL = null;
@@ -2887,6 +3077,11 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey 
 const TIPO_TXT = { auto: 'detectar pelo texto', enf: 'enfermaria (# CIRURGIA GERAL #)', ps: 'PS / observação (# PS CIRURGIA GERAL #)', ic: 'interconsulta (# CIRURGIA GERAL - INTERCONSULTA #)', ped: 'cirurgia pediátrica (# CIRURGIA PEDIÁTRICA #)', icped: 'interconsulta de cirurgia pediátrica (# INTERCONSULTA CIRURGIA PEDIÁTRICA #)' };
 const p2 = n => String(n).padStart(2, '0');
 const strip = t => String(t || '').replace(/^---[\s\S]*?\n---\s*\n/, '');
+const ATENCAO = [
+  '- Labs trazidos de fora (externo, UPA, outro hospital; rótulos como "EXTERNOS:", "(ext)", "Hospital X") levam a origem depois da data: "- 25/11/26 (externo, UPA X): …" (skill 5.6). Nunca perca essa marcação.',
+  '- Avaliação ou conduta de outra equipe (Clínica Médica, Cardiologia, UTI…) vai em # AVALIAÇÕES, com os itens dela literais logo abaixo da entrada da especialidade; nunca se mistura à conduta da Cirurgia Geral, e duas condutas de autores diferentes não se fundem (skill 5.11 e 5.15).',
+  '- Profilaxias (TEV, LAMG…) entram na conduta da Cirurgia Geral com droga, dose, via e frequência como vieram, ex.: "Mantenho profilaxias: TEV – enoxaparina 40 mg SC 1x/dia / LAMG – omeprazol 40 mg EV 1x/dia". Nunca resuma só para "Profilaxias" sem as doses.'
+];
 function buildUpdatePrompt(base, today) {
   return [
     'Atualize o prontuário abaixo com as informações de hoje e devolva a nota inteira.',
@@ -2897,6 +3092,7 @@ function buildUpdatePrompt(base, today) {
     '3. padroniza-prontuario-cg: formato da nota inteira (seções, títulos, ordem, labs no PROMPT LABS, controles com //, duas linhas em branco entre seções).',
     '',
     'REGRAS DESTA PÁGINA (prevalecem sobre as seções de entrega das skills):',
+    ...ATENCAO,
     '- Devolva a NOTA INTEIRA já padronizada. HD, HPMA, AP e o restante ficam como estão, só padronizados. A # EVOLUÇÃO: e o Ao EF: saem atualizados; controles, labs, imagem, culturas e antimicrobianos novos de hoje entram nas seções deles.',
     manter.checked ? '- Conduta: se as infos de hoje não trouxerem conduta, mantenha a conduta anterior e avise nos Pontos.' : '- Conduta: decisão de ontem não vira decisão de hoje. Se as infos de hoje não trouxerem conduta, a nota sai sem a seção de conduta e isso vai para os Pontos.',
     leito.value ? `- Abra a evolução com "Avalio paciente em leito de ${leito.value}".` : '- Mantenha a abertura da evolução anterior (local do leito, acompanhante), salvo se as infos de hoje mudarem.',
@@ -2936,6 +3132,7 @@ function buildPrompt(text) {
     `- Data de hoje: ${p2(hoje.getDate())}/${p2(hoje.getMonth() + 1)}/${hoje.getFullYear()} (para completar o ano das datas sem ano).`,
     '- Para cada relação N/L dos labs, use a ferramenta calcular_nl em vez de fazer a conta de cabeça.',
     '- Siga todas as regras de ouro da skill: nada clínico acrescentado; dado ausente fica fora da nota e vai para os Pontos; nenhum [a confirmar] dentro da nota.',
+    ...ATENCAO,
     '',
     '=== SKILL padroniza-prontuario-cg ===',
     skill,
