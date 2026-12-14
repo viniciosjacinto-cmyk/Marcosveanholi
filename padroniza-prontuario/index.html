@@ -129,7 +129,7 @@ textarea{flex:none;height:40svh;font-size:16px}
 <div class="acts">
 <div id="iarow" hidden>
 <button id="ia" class="pri" type="button">Padronizar com IA</button>
-<select id="nivel" aria-label="Modelo da IA"><option value="default">Padrão</option><option value="complex">Máximo</option><option value="quick">Rápido</option></select>
+<select id="nivel" aria-label="Modelo da IA"><option value="default">Padrão</option><option value="ultra">Ultra-rápido</option><option value="quick">Rápido</option><option value="complex">Máximo</option></select>
 </div>
 <a id="iaLink" class="pri linkbtn" href="#" target="_blank" rel="noopener" hidden>Padronizar com IA no Claude</a>
 <button id="limpar" class="sec" type="button">Limpar</button>
@@ -3009,7 +3009,7 @@ const iarow = $('iarow'), prev = $('prev'), hint = $('hint'), foot = $('foot'), 
 const dia = $('dia'), leito = $('leito'), manter = $('manter'), tabBase = $('tab-base'), tabDia = $('tab-dia'), panBase = $('pan-base'), panDia = $('pan-dia'), diaDot = $('diaDot'), vseg = $('vseg');
 const hasDia = () => !!dia.value.trim();
 let want = 'full';
-const AI_URL = 'https://claude.ai/artifact/X2Xkopkz4TfqWzqgFSkaVw', GH_URL = 'https://viniciosjacinto-cmyk.github.io/Marcosveanholi/padroniza-prontuario/', HUB_URL = '../ferramentas/', BUILD = '20261213-2115';
+const AI_URL = 'https://claude.ai/artifact/X2Xkopkz4TfqWzqgFSkaVw', GH_URL = 'https://viniciosjacinto-cmyk.github.io/Marcosveanholi/padroniza-prontuario/', HUB_URL = '../ferramentas/', BUILD = '20261213-2207';
 if (HUB_URL && !/__HUB/.test(HUB_URL) && !document.documentElement.classList.contains('embed')) $('hubLink').hidden = false;
 const iaLink = $('iaLink'), ghRow = $('ghRow'), ghLink = $('ghLink');
 let SKILL = null;
@@ -3180,6 +3180,77 @@ function buildUpdatePrompt(base, today) {
     '=== INFORMAÇÕES DE HOJE ===', today, '=== FIM DAS INFORMAÇÕES DE HOJE ==='
   ].join('\n');
 }
+/* Ultra-rápido: o resultado local já traz labs (com N/L), imagem, AP, controles; a IA só reescreve a redação de HD, HPMA, evolução e conduta */
+const ULTRA_REGRAS = [
+  'REGRAS DE OURO',
+  '- Só forma: nada clínico acrescentado — nenhum achado, normalidade, dose, via, frequência, data, hipótese, comunicação ou conduta que não esteja no texto original. Exemplos de formato nunca são dados.',
+  '- Preserve grau de certeza (?, a/e, suspeita), lateralidade, cronologia e a diferença entre solicitado, programado e realizado. Não calcule DPO, dia de ATB nem balanço.',
+  '- Nada de [a confirmar] ou outro marcador dentro da nota: o que faltar vai para os pontos.',
+  '',
+  '# HD: lista; no topo o problema que mantém o paciente internado; "- PO DD/MM/AA <procedimento>" com "> <indicação>" logo abaixo; classificação na linha do diagnóstico; escores em "> " abaixo; ">> " para desdobramentos (lesão de um eixo do trauma, complicação, dúvida aberta); hipótese mantém "?". Se o autor já usou -, > e >> com coerência, mantenha. Siglas do serviço como vieram.',
+  '# HPMA: parágrafo único na mesma linha do título, cronológico, impessoal e curto, só com o que importa ao problema cirúrgico; sem exame físico atual e sem plano (plano vai para a conduta). Interconsulta: "Somos chamados pela <equipe> para avaliar…", linha do tempo, motivo da chamada e "Avalio paciente…" no fim.',
+  '# EVOLUÇÃO: parágrafo único na mesma linha do título, abrindo com "Avalio paciente em leito de …" quando o local veio; ordem: acompanhante, estado geral/hemodinâmica/ventilação, dieta, dor, diurese/evacuação/flatos, deambulação, queixas. Logo abaixo, SEM linha em branco, "Ao EF:" e o exame do dia em linhas curtas (geral → segmentos → FO → drenos → ostomias). Uma evolução só, a mais recente. O exame da admissão não entra aqui.',
+  '# CONDUTA: título preservando quem orientou ("# CONDUTA ORIENTADA POR DRA. X:", "# CONDUTA DISCUTIDA COM DR. X:", "# CONDUTA CONFORME DISCUTIDO E ORIENTADO POR DR. X:"; ninguém citado → "# CONDUTA:"). Itens "- ", um por linha: ação do autor em 1ª pessoa do singular no presente (Mantenho, Solicito, Estimulo, Opto); itens nominais consagrados ficam como estão; fato passado ou de terceiros não vira 1ª pessoa. Ordem: síntese → dieta → medicações e profilaxias → dispositivos e curativos → exames e pareceres → procedimento e programação → alta e orientações → comunicação por último. Interconsulta: ações da equipe assistente no infinitivo (Solicitar, Manter), pendência "Aguarda…", fecho da IC como veio. Duas condutas de autores diferentes ficam separadas; # REAVALIAÇÃO do PS entre elas. Textos de alta e orientações ficam literais.',
+  ''
+];
+const pick = (note, re) => String(note || '').split(/\n\n\n/).filter(b => re.test(b.trim())).join('\n\n\n');
+const ULTRA_FORMATO = [
+  'Responda somente neste formato, sem nada antes ou depois:',
+  '<<<NOTA>>>',
+  '(só os blocos reescritos, cada um começando pelo título — # HD:, # HPMA:, # EVOLUÇÃO:, # REAVALIAÇÃO:, # CONDUTA…: — separados por duas linhas em branco; sem # CIRURGIA GERAL #, sem labs, imagem, AP ou controles)',
+  '<<<PONTOS>>>',
+  '(pontos a confirmar, um por linha começando com "- "; vazio se não houver)',
+  '<<<FIM>>>'
+];
+function buildUltra(text) {
+  return ['Reescreva no padrão da Cirurgia Geral (UNIFESP/HSP) só a redação de 4 seções de um prontuário: HD, HPMA, EVOLUÇÃO (com o Ao EF) e CONDUTA. O resto da nota já foi padronizado por um programa e NÃO deve ser devolvido.', '']
+    .concat(ULTRA_REGRAS, ATENCAO.slice(0, 1), [
+      `- Tipo de nota escolhido na página: ${TIPO_TXT[tipo.value] || TIPO_TXT.auto}.`,
+      `- Data de hoje: ${p2(hoje.getDate())}/${p2(hoje.getMonth() + 1)}/${hoje.getFullYear()}.`, ''], ULTRA_FORMATO, ['',
+      '=== TEXTO ORIGINAL (fonte de tudo) ===', text, '=== FIM DO TEXTO ORIGINAL ===', '',
+      '=== AS 4 SEÇÕES COMO O PROGRAMA DEIXOU (ponto de partida; corrija a redação, não acrescente nada) ===',
+      pick(local.note, /^# (HD|HPMA|EVOLU|REAVALIA|RECONVOCA|CONDUTA)/) || '(nenhuma)', '=== FIM ===']).join('\n');
+}
+function buildUltraUpdate(base, today) {
+  let antes = '';
+  try { antes = pick(PPC.standardize(base, { tipo: tipo.value, hoje }).note, /^# EVOLU/); } catch (e) { antes = ''; }
+  return ['Atualize a evolução de um prontuário de Cirurgia Geral (UNIFESP/HSP) com as informações de hoje e reescreva a conduta. Devolva só os blocos # EVOLUÇÃO: (com o Ao EF:) e # CONDUTA…: — o resto da nota já está pronto.', '',
+    '- Evolução: parta da evolução anterior, troque o que mudou com as informações de hoje e mantenha o resto; liste nos pontos o que foi mantido sem informação nova.',
+    manter.checked ? '- Conduta: se hoje não veio conduta, mantenha a anterior e avise nos pontos.' : '- Conduta: decisão de ontem não vira decisão de hoje; se hoje não veio conduta, não devolva bloco de conduta e avise nos pontos.',
+    leito.value ? `- Abra a evolução com "Avalio paciente em leito de ${leito.value}".` : '- Mantenha a abertura da evolução anterior (local do leito, acompanhante), salvo se as informações de hoje mudarem.', '']
+    .concat(ULTRA_REGRAS, ATENCAO.slice(0, 1), [`- Data de hoje: ${p2(hoje.getDate())}/${p2(hoje.getMonth() + 1)}/${hoje.getFullYear()}.`, ''], ULTRA_FORMATO, ['',
+      '=== EVOLUÇÃO ANTERIOR ===', antes || '(sem evolução anterior)', '=== FIM ===', '',
+      '=== INFORMAÇÕES DE HOJE ===', today, '=== FIM ===', '',
+      '=== COMO O PROGRAMA JUNTOU (ponto de partida) ===', pick(local.note, /^# (EVOLU|REAVALIA|CONDUTA)/) || '(nada)', '=== FIM ===']).join('\n');
+}
+/* encaixa os blocos da IA no resultado local, cada um no lugar do esqueleto */
+const ULTRA_KEY = b => { const t = String(b).trim().split('\n')[0]; return /^# HD:/.test(t) ? 'HD' : /^# HPMA:/.test(t) ? 'HPMA' : /^# EVOLU[ÇC][ÃA]O/.test(t) ? 'EVOL' : /^# (CONDUTA|REAVALIA|RECONVOCA)/.test(t) ? 'TAIL' : null; };
+const ULTRA_RANK = [[/^#.*#\s*$/, 0], [/^# ID:/, 1], [/^# HD:/, 2], [/^PROTOCOLO TRAUMA/, 3], [/^# HPMA:/, 4], [/^- (AP|MUC|ALERGIAS|ACX|HV):/, 5], [/^# EXAME F/, 6], [/^# EXAMES LAB/, 7], [/^# MICRO/, 8], [/^# EXAMES DE IMAGEM/, 9], [/^# RELATO/, 10], [/^# ANATOMO/, 11], [/^# ANTIMICRO/, 12], [/^# AVALIA/, 13], [/^# EVOLU/, 14], [/^# CONTROLES/, 15], [/^# FAST HUG/, 16], [/^# (CONDUTA|REAVALIA|RECONVOCA)/, 18]];
+const ultraRank = b => { const t = String(b).trim(); for (const [re, r] of ULTRA_RANK) if (re.test(t)) return r; return 17; };
+function mergeUltra(localNote, aiNote) {
+  // separa pelos títulos (a IA às vezes deixa só uma linha em branco entre blocos)
+  const A = [];
+  for (const l of String(aiNote || '').split('\n')) {
+    if (ULTRA_KEY(l)) A.push([l]); else if (A.length && l.trim()) A[A.length - 1].push(l);
+  }
+  const blocks = A.map(x => x.join('\n').trim());
+  if (!blocks.length) return null;
+  let out = String(localNote || '').split(/\n\n\n/).filter(b => b.trim());
+  for (const k of ['HD', 'HPMA', 'EVOL']) {
+    const a = blocks.find(b => ULTRA_KEY(b) === k);
+    if (!a) continue;
+    const i = out.findIndex(b => ULTRA_KEY(b) === k);
+    if (i >= 0) out[i] = a;
+    else { const r = ultraRank(a); const j = out.findIndex(b => ultraRank(b) > r); out.splice(j < 0 ? out.length : j, 0, a); }
+  }
+  const tail = blocks.filter(b => ULTRA_KEY(b) === 'TAIL');
+  if (tail.length) {
+    const first = out.findIndex(b => ULTRA_KEY(b) === 'TAIL');
+    out = out.filter(b => ULTRA_KEY(b) !== 'TAIL');
+    out.splice(first >= 0 ? Math.min(first, out.length) : out.length, 0, ...tail);
+  }
+  return out.join('\n\n\n');
+}
 function buildPrompt(text) {
   const skill = strip(SKILL && SKILL.padroniza);
   return [
@@ -3203,6 +3274,7 @@ function buildPrompt(text) {
     skill,
     '=== FIM DA SKILL ===',
     '',
+    ...(nivel.value === 'quick' && pick(local.note, /^# EXAMES LAB/) ? ['=== EXAMES LABORATORIAIS JÁ PADRONIZADOS PELO PROGRAMA (N/L já calculado; copie como estão) ===', pick(local.note, /^# EXAMES LAB/), '=== FIM ===', ''] : []),
     '=== PRONTUÁRIO A PADRONIZAR ===',
     text,
     '=== FIM DO PRONTUÁRIO ==='
@@ -3269,19 +3341,31 @@ async function runIA() {
   streaming = ' '; view = 'ia'; seg.hidden = false; render();
   const t0 = Date.now();
   nlFeitos = [];
+  const ultra = nivel.value === 'ultra';
+  let fase = upd ? 'Atualizando a evolução' : 'Aplicando a skill';
+  const seg0 = () => Math.round((Date.now() - t0) / 1000);
+  const relogio = setInterval(() => { if (my === ctrl) iast.textContent = `${fase}… ${seg0()} s`; }, 1000);
   try {
-    const res = await sample(upd ? buildUpdatePrompt(text, today) : buildPrompt(text), {
-      modelTier: nivel.value, signal: my.signal, tools: [nlTool],
+    const prompt = ultra ? (upd ? buildUltraUpdate(text, today) : buildUltra(text)) : (upd ? buildUpdatePrompt(text, today) : buildPrompt(text));
+    const res = await sample(prompt, {
+      modelTier: ultra ? 'quick' : nivel.value, signal: my.signal, tools: ultra || nivel.value === 'quick' ? [] : [nlTool],
       onText: ({ text: whole }) => {
         if (my !== ctrl) return;
         const p = parseIA(whole || '');
-        streaming = p.note || ' ';
-        iast.textContent = /Thinking/i.test(whole || '') && !p.note ? 'Pensando…' : 'Escrevendo a nota…';
+        streaming = ultra ? (p.note ? (mergeUltra(local.note, p.note) || ' ') : ' ') : (p.note || ' ');
+        fase = /Thinking/i.test(whole || '') && !p.note ? 'Pensando' : 'Escrevendo a nota';
+        iast.textContent = `${fase}… ${seg0()} s`;
         render();
       }
     });
     if (my !== ctrl) return;
     const p = parseIA(res && res.text || '');
+    if (ultra) {
+      const m = mergeUltra(local.note, p.note);
+      if (!m) throw { code: 'empty', message: 'resposta sem as seções' };
+      p.note = m;
+      p.pontos = [...new Set(p.pontos.concat((local.pontos || []).filter(x => !/^ATENÇÃO/.test(x))))];
+    }
     if (!p.note) throw { code: 'empty', message: 'resposta sem nota' };
     if (res.truncated) p.pontos.push('A resposta da IA veio cortada: confira o fim da nota.');
     p.bad = inventados(p.note, text, today, local.note);
@@ -3290,6 +3374,7 @@ async function runIA() {
       p.pontos.unshift(`ATENÇÃO: a IA escreveu o que não está no texto colado (${lista}). Está marcado em vermelho na nota: apague ou corrija antes de colar.`);
     }
     if (upd) p.pontos.unshift('Evolução do dia aplicada a este prontuário — confira se é do mesmo paciente.');
+    p.pontos = [...new Set(p.pontos)];
     ia = p; streaming = ''; view = 'ia';
     iast.textContent = `Pronto em ${Math.round((Date.now() - t0) / 1000)} s. Confira antes de colar.`;
   } catch (e) {
@@ -3298,7 +3383,7 @@ async function runIA() {
     else if (e && e.code === 'not_granted') { iast.textContent = 'Sem permissão para usar o Claude nesta página.'; iarow.hidden = true; view = 'local'; seg.hidden = true; }
     else if (e && e.code === 'rate_limited') { iast.textContent = 'Limite de uso atingido. Tente de novo em instantes; o resultado local continua aqui.'; if (!ia) { view = 'local'; seg.hidden = true; } }
     else { iast.textContent = 'Não consegui padronizar com IA' + (e && e.message ? ` (${e.message})` : '') + '. O resultado local continua aqui.'; if (!ia) { view = 'local'; seg.hidden = true; } }
-  } finally { if (my === ctrl || my.signal.aborted) iaIdle(); render(); }
+  } finally { clearInterval(relogio); if (my === ctrl || my.signal.aborted) iaIdle(); render(); }
 }
 iaBtn.addEventListener('click', runIA);
 if (SKILL && window.claude && typeof window.claude.use === 'function') {
