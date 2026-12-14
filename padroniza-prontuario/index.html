@@ -129,7 +129,7 @@ textarea{flex:none;height:40svh;font-size:16px}
 <div class="acts">
 <div id="iarow" hidden>
 <button id="ia" class="pri" type="button">Padronizar com IA</button>
-<select id="nivel" aria-label="Modelo da IA"><option value="default">Padrão</option><option value="ultra">Ultra-rápido</option><option value="quick">Rápido</option><option value="complex">Máximo</option></select>
+<select id="nivel" aria-label="Modelo da IA"><option value="default">Padrão</option><option value="ultra">Ultra-rápido</option><option value="complex">Máximo</option></select>
 </div>
 <a id="iaLink" class="pri linkbtn" href="#" target="_blank" rel="noopener" hidden>Padronizar com IA no Claude</a>
 <button id="limpar" class="sec" type="button">Limpar</button>
@@ -3009,7 +3009,7 @@ const iarow = $('iarow'), prev = $('prev'), hint = $('hint'), foot = $('foot'), 
 const dia = $('dia'), leito = $('leito'), manter = $('manter'), tabBase = $('tab-base'), tabDia = $('tab-dia'), panBase = $('pan-base'), panDia = $('pan-dia'), diaDot = $('diaDot'), vseg = $('vseg');
 const hasDia = () => !!dia.value.trim();
 let want = 'full';
-const AI_URL = 'https://claude.ai/artifact/X2Xkopkz4TfqWzqgFSkaVw', GH_URL = 'https://viniciosjacinto-cmyk.github.io/Marcosveanholi/padroniza-prontuario/', HUB_URL = '../ferramentas/', BUILD = '20261213-2207';
+const AI_URL = 'https://claude.ai/artifact/X2Xkopkz4TfqWzqgFSkaVw', GH_URL = 'https://viniciosjacinto-cmyk.github.io/Marcosveanholi/padroniza-prontuario/', HUB_URL = '../ferramentas/', BUILD = '20261213-2217';
 if (HUB_URL && !/__HUB/.test(HUB_URL) && !document.documentElement.classList.contains('embed')) $('hubLink').hidden = false;
 const iaLink = $('iaLink'), ghRow = $('ghRow'), ghLink = $('ghLink');
 let SKILL = null;
@@ -3342,18 +3342,20 @@ async function runIA() {
   const t0 = Date.now();
   nlFeitos = [];
   const ultra = nivel.value === 'ultra';
+  let tEscrita = 0;
   let fase = upd ? 'Atualizando a evolução' : 'Aplicando a skill';
   const seg0 = () => Math.round((Date.now() - t0) / 1000);
   const relogio = setInterval(() => { if (my === ctrl) iast.textContent = `${fase}… ${seg0()} s`; }, 1000);
   try {
     const prompt = ultra ? (upd ? buildUltraUpdate(text, today) : buildUltra(text)) : (upd ? buildUpdatePrompt(text, today) : buildPrompt(text));
     const res = await sample(prompt, {
-      modelTier: ultra ? 'quick' : nivel.value, signal: my.signal, tools: ultra || nivel.value === 'quick' ? [] : [nlTool],
+      modelTier: ultra ? 'default' : nivel.value, signal: my.signal, tools: ultra ? [] : [nlTool],
       onText: ({ text: whole }) => {
         if (my !== ctrl) return;
+        if (!tEscrita && whole && !/^\s*Thinking/i.test(whole)) tEscrita = Date.now();
         const p = parseIA(whole || '');
         streaming = ultra ? (p.note ? (mergeUltra(local.note, p.note) || ' ') : ' ') : (p.note || ' ');
-        fase = /Thinking/i.test(whole || '') && !p.note ? 'Pensando' : 'Escrevendo a nota';
+        fase = /^\s*Thinking/i.test(whole || '') ? 'Pensando' : 'Escrevendo a nota';
         iast.textContent = `${fase}… ${seg0()} s`;
         render();
       }
@@ -3376,7 +3378,9 @@ async function runIA() {
     if (upd) p.pontos.unshift('Evolução do dia aplicada a este prontuário — confira se é do mesmo paciente.');
     p.pontos = [...new Set(p.pontos)];
     ia = p; streaming = ''; view = 'ia';
-    iast.textContent = `Pronto em ${Math.round((Date.now() - t0) / 1000)} s. Confira antes de colar.`;
+    const tot = Math.round((Date.now() - t0) / 1000), ini = tEscrita ? Math.round((tEscrita - t0) / 1000) : null;
+    const mod = res && (res.modelApplied || res.model) ? ` · ${res.modelApplied || res.model}` : '';
+    iast.textContent = `Pronto em ${tot} s${ini != null ? ` (começou a escrever em ${ini} s${mod})` : mod ? ` (${mod.slice(3)})` : ''}. Confira antes de colar.`;
   } catch (e) {
     streaming = '';
     if (my.signal.aborted) { iast.textContent = 'Cancelado.'; if (!ia) { view = 'local'; seg.hidden = true; } }
