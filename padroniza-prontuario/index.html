@@ -27,6 +27,9 @@ body{background:var(--bg);color:var(--ink);font:16px/1.55 Ubuntu,system-ui,-appl
 button,select{font:500 15px/1 Ubuntu,system-ui,sans-serif;min-height:44px;border-radius:10px;cursor:pointer}
 button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+mark.inv{background:#ffe1e1;color:#8b0000;border-bottom:2px solid #c62828;padding:0 1px;border-radius:2px}
+#pl li.warn{color:#b3261e;font-weight:600}
+@media (prefers-color-scheme:dark){mark.inv{background:#5c1b1b;color:#ffd4d4}#pl li.warn{color:#ff8a80}}
 </style>
 <script>if (/[?&]embed=1(&|$)/.test(location.search)) document.documentElement.classList.add('embed');</script>
 </head>
@@ -2961,7 +2964,7 @@ const iarow = $('iarow'), prev = $('prev'), hint = $('hint'), foot = $('foot'), 
 const dia = $('dia'), leito = $('leito'), manter = $('manter'), tabBase = $('tab-base'), tabDia = $('tab-dia'), panBase = $('pan-base'), panDia = $('pan-dia'), diaDot = $('diaDot'), vseg = $('vseg');
 const hasDia = () => !!dia.value.trim();
 let want = 'full';
-const AI_URL = 'https://claude.ai/artifact/X2Xkopkz4TfqWzqgFSkaVw', GH_URL = 'https://viniciosjacinto-cmyk.github.io/Marcosveanholi/padroniza-prontuario/', HUB_URL = '../ferramentas/', BUILD = '20261213-2047';
+const AI_URL = 'https://claude.ai/artifact/X2Xkopkz4TfqWzqgFSkaVw', GH_URL = 'https://viniciosjacinto-cmyk.github.io/Marcosveanholi/padroniza-prontuario/', HUB_URL = '../ferramentas/', BUILD = '20261213-2059';
 if (HUB_URL && !/__HUB/.test(HUB_URL) && !document.documentElement.classList.contains('embed')) $('hubLink').hidden = false;
 const iaLink = $('iaLink'), ghRow = $('ghRow'), ghLink = $('ghLink');
 let SKILL = null;
@@ -2988,13 +2991,20 @@ function render() {
   const c = { note: c0.note && want === 'evol' && hasDia() && !(streaming && view === 'ia') ? PPC.evolOnly(c0.note) : c0.note, pontos: c0.pontos };
   out.classList.toggle('streaming', !!streaming && view === 'ia');
   const has = !!(c.note && c.note.trim());
-  out.innerHTML = has ? toHTML(c.note) : (streaming && view === 'ia' ? '<p class="empty">Aplicando a skill…</p>' : '<p class="empty">A nota padronizada aparece aqui quando você colar o prontuário.</p>');
+  let html = has ? toHTML(c.note) : '';
+  const cb0 = cur();
+  if (has && cb0 && cb0.bad && cb0.bad.length && !(streaming && view === 'ia')) {
+    const marks = [...new Set(cb0.bad.map(b => esc(b.txt)))].sort((a, b) => b.length - a.length); // marca o trecho com a palavra de antes, não o número solto
+    const re = new RegExp('(?<![\\d.,])(' + marks.map(x => x.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&')).join('|') + ')(?![\\d])', 'g');
+    html = html.split(/(<[^>]+>)/).map(seg => seg.startsWith('<') ? seg : seg.replace(re, '<mark class="inv" title="Não está no texto colado">$1</mark>')).join('');
+  }
+  out.innerHTML = has ? html : (streaming && view === 'ia' ? '<p class="empty">Aplicando a skill…</p>' : '<p class="empty">A nota padronizada aparece aqui quando você colar o prontuário.</p>');
   const n = has ? c.note.split(/\n\s*\n\s*\n/).length : 0;
   cnt.textContent = has ? (n === 1 ? '1 bloco' : n + ' blocos') : '';
   ptitle.textContent = view === 'ia' && (ia || streaming) ? 'Nota padronizada (IA)' : 'Nota padronizada';
   pl.textContent = '';
   const pts = streaming && view === 'ia' ? [] : c.pontos || [];
-  if (pts.length) for (const p of pts) { const li = document.createElement('li'); li.textContent = p; pl.appendChild(li); }
+  if (pts.length) for (const p of pts) { const li = document.createElement('li'); li.textContent = p; if (/^ATENÇÃO/.test(p)) li.className = 'warn'; pl.appendChild(li); }
   else { const li = document.createElement('li'); li.className = 'none'; li.style.listStyle = 'none'; li.textContent = streaming ? 'Aguardando a resposta…' : (c.note ? 'Nenhum ponto a confirmar.' : '—'); pl.appendChild(li); }
   cb.disabled = cp.disabled = !has || (!!streaming && view === 'ia');
   for (const b of seg.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === view));
@@ -3007,6 +3017,14 @@ function runLocal() {
   try { local = hasDia() ? PPC.update(src.value, dia.value, { tipo: tipo.value, hoje, leito: leito.value, manterConduta: manter.checked }) : PPC.standardize(src.value, { tipo: tipo.value, hoje }); }
   catch (e) { local = { note: '', pontos: ['Erro no modo local: ' + (e && e.message || e)] }; }
   if (local.semSecao && local.semSecao >= 3 && sample) local.pontos = local.pontos.concat('Muitas linhas sem seção reconhecida: use "Padronizar com IA".');
+  // autoconferência: nada na nota pode vir de fora do texto colado (só a conta de N/L é feita aqui)
+  if (local.note) {
+    const semContas = n => n.replace(/\|\|\s*N\/L\s*[\d.,]+/g, '').replace(/\[N\/L\s*[\d.,]+\]/g, '').replace(/\d+(?:[.,]\d+)?% Neutr/g, '');
+    const nl0 = nlFeitos; nlFeitos = [];
+    local.bad = inventados(semContas(local.note), src.value, dia.value);
+    nlFeitos = nl0;
+    if (local.bad.length) local.pontos = [`ATENÇÃO: há na nota o que não está no texto colado (${[...new Set(local.bad.map(b => `${b.tipo} "${b.txt}"`))].slice(0, 8).join('; ')}). Está marcado em vermelho: confira antes de colar.`].concat(local.pontos);
+  }
   render();
 }
 function dropIA() { if (ctrl) { ctrl.abort(); } ia = null; streaming = ''; view = 'local'; seg.hidden = true; }
@@ -3078,9 +3096,10 @@ const TIPO_TXT = { auto: 'detectar pelo texto', enf: 'enfermaria (# CIRURGIA GER
 const p2 = n => String(n).padStart(2, '0');
 const strip = t => String(t || '').replace(/^---[\s\S]*?\n---\s*\n/, '');
 const ATENCAO = [
-  '- Labs trazidos de fora (externo, UPA, outro hospital; rótulos como "EXTERNOS:", "(ext)", "Hospital X") levam a origem depois da data: "- 25/11/26 (externo, UPA X): …" (skill 5.6). Nunca perca essa marcação.',
+  '- Nunca escreva na nota droga, dose, via, frequência, valor, data, nome ou achado que não esteja no texto colado. Exemplos das skills e deste pedido são só de formato: nunca copie dados deles.',
+  '- Labs trazidos de fora (externo, UPA, outro hospital; rótulos como "EXTERNOS:", "(ext)", "Hospital X") levam a origem depois da data, no formato "- DD/MM/AA (externo, <local>): …" (skill 5.6). Nunca perca essa marcação.',
   '- Avaliação ou conduta de outra equipe (Clínica Médica, Cardiologia, UTI…) vai em # AVALIAÇÕES, com os itens dela literais logo abaixo da entrada da especialidade; nunca se mistura à conduta da Cirurgia Geral, e duas condutas de autores diferentes não se fundem (skill 5.11 e 5.15).',
-  '- Profilaxias (TEV, LAMG…) entram na conduta da Cirurgia Geral com droga, dose, via e frequência como vieram, ex.: "Mantenho profilaxias: TEV – enoxaparina 40 mg SC 1x/dia / LAMG – omeprazol 40 mg EV 1x/dia". Nunca resuma só para "Profilaxias" sem as doses.'
+  '- Profilaxias, anticoagulação e demais medicações da conduta ficam exatamente como vieram: dose, via e frequência só quando estiverem escritas no texto colado. Sem dose escrita, a nota sai sem dose. "Anticoagulação plena" não é profilaxia e não muda de nome.'
 ];
 function buildUpdatePrompt(base, today) {
   return [
@@ -3151,9 +3170,35 @@ const nlTool = {
     const n = Number(neutrofilos), l = Number(linfocitos);
     if (!(l > 0) || !(n >= 0)) throw new Error('valores inválidos');
     const r = Math.round((n / l + Number.EPSILON) * 10) / 10;
-    return { nl: r.toFixed(1).replace(/\.0$/, '').replace('.', ',') };
+    const nl = r.toFixed(1).replace(/\.0$/, '').replace('.', ',');
+    nlFeitos.push(nl);
+    return { nl };
   }
 };
+/* A IA não pode inventar: toda dose, número e data da nota dela tem de estar no texto colado
+   (ou no resultado local, que só reformata o que veio, ou na conta de N/L feita pela ferramenta) */
+const DATE_RE = /(?<![\d.,])(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?![\d]|[.,]\d)/g;
+const DOSE_RE = /(?:([\p{L}][\p{L}-]*)\s+)?(\d+(?:[.,]\d+)?)\s*(mg\/kg|ui\/kg|mcg|µg|ug|mg|ui|ml|g|l|u|gotas|gts|cps|cp|comp|amp|ampolas?)(?![\p{L}])/giu;
+const nNum = x => { x = String(x).replace(/^0+(?=\d)/, ''); if (/^\d{1,3}(?:\.\d{3})+(?:,\d+)?$/.test(x)) x = x.replace(/\./g, ''); const v = parseFloat(x.replace(',', '.')); return isNaN(v) ? x : String(v); };
+const nUnit = u => ({ ug: 'mcg', 'µg': 'mcg', u: 'ui', gts: 'gotas', cps: 'cp', comp: 'cp', ampola: 'amp', ampolas: 'amp' }[u.toLowerCase()] || u.toLowerCase());
+function factsOf(t) {
+  const f = { doses: new Set(), nums: new Set(), dates: new Set() };
+  t = String(t || '').replace(DATE_RE, (m, d, mo) => { if (+d > 31 || +mo > 12 || !+d || !+mo) return m; f.dates.add(+d + '/' + +mo); return ' '; });
+  t = t.replace(DOSE_RE, (m, w, n, u) => { f.doses.add(nNum(n) + ' ' + nUnit(u)); f.nums.add(nNum(n)); return ' '; });
+  for (const m of t.matchAll(/(?<![\d.,])(\d+(?:[.,]\d+)*)(?![\d])/g)) { const v = nNum(m[1]); f.nums.add(v); if (+v >= 1000) f.nums.add(String(+v / 1000)); }
+  return f;
+}
+function inventados(note, ...fontes) {
+  const ok = { doses: new Set(), nums: new Set(), dates: new Set() };
+  for (const t of fontes) { const f = factsOf(t); for (const k of ['doses', 'nums', 'dates']) for (const v of f[k]) ok[k].add(v); }
+  for (const v of nlFeitos) ok.nums.add(nNum(v));
+  const bad = [];
+  let t = String(note || '').replace(DATE_RE, (m, d, mo) => { if (+d > 31 || +mo > 12 || !+d || !+mo) return m; if (!ok.dates.has(+d + '/' + +mo)) bad.push({ tipo: 'data', txt: m }); return ' '.repeat(m.length); });
+  t = t.replace(DOSE_RE, (m, w, n, u) => { if (!ok.doses.has(nNum(n) + ' ' + nUnit(u))) bad.push({ tipo: 'dose', txt: m.trim(), marca: m.slice(w ? w.length : 0).trim() }); return ' '.repeat(m.length); });
+  for (const m of t.matchAll(/(?:([\p{L}][\p{L}\/-]*)\s+)?(?<![\d.,])(\d+(?:[.,]\d+)*)(?![\d])/gu)) if (!ok.nums.has(nNum(m[2]))) bad.push({ tipo: 'número', txt: m[0].trim(), marca: m[2] });
+  return bad;
+}
+let nlFeitos = [];
 function parseIA(t) {
   const a = t.indexOf('<<<NOTA>>>'), b = t.indexOf('<<<PONTOS>>>'), c = t.indexOf('<<<FIM>>>');
   let note = a >= 0 ? t.slice(a + 10, b >= 0 ? b : (c >= 0 ? c : undefined)) : (b >= 0 ? t.slice(0, b) : t);
@@ -3177,6 +3222,7 @@ async function runIA() {
   iast.textContent = upd ? 'Atualizando a evolução…' : 'Aplicando a skill…';
   streaming = ' '; view = 'ia'; seg.hidden = false; render();
   const t0 = Date.now();
+  nlFeitos = [];
   try {
     const res = await sample(upd ? buildUpdatePrompt(text, today) : buildPrompt(text), {
       modelTier: nivel.value, signal: my.signal, tools: [nlTool],
@@ -3192,6 +3238,11 @@ async function runIA() {
     const p = parseIA(res && res.text || '');
     if (!p.note) throw { code: 'empty', message: 'resposta sem nota' };
     if (res.truncated) p.pontos.push('A resposta da IA veio cortada: confira o fim da nota.');
+    p.bad = inventados(p.note, text, today, local.note);
+    if (p.bad.length) {
+      const lista = [...new Set(p.bad.map(b => `${b.tipo} "${b.txt}"`))].slice(0, 8).join('; ');
+      p.pontos.unshift(`ATENÇÃO: a IA escreveu o que não está no texto colado (${lista}). Está marcado em vermelho na nota: apague ou corrija antes de colar.`);
+    }
     if (upd) p.pontos.unshift('Evolução do dia aplicada a este prontuário — confira se é do mesmo paciente.');
     ia = p; streaming = ''; view = 'ia';
     iast.textContent = `Pronto em ${Math.round((Date.now() - t0) / 1000)} s. Confira antes de colar.`;
