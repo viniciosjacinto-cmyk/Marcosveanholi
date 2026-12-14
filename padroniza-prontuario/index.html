@@ -295,6 +295,7 @@ function fixDates(s, hoje, mode) {
 
 /* ================= dicionários ================= */
 const ACC = {
+  orbita: 'órbita', orbitas: 'órbitas', orbitario: 'orbitário', orbitaria: 'orbitária',
   nao: 'não', sao: 'são', entao: 'então', tambem: 'também', porem: 'porém', apos: 'após', atraves: 'através',
   alem: 'além', ate: 'até', ja: 'já', so: 'só', voce: 'você', ninguem: 'ninguém', alguem: 'alguém', tres: 'três',
   mes: 'mês', pe: 'pé', pes: 'pés', mao: 'mão', maos: 'mãos', orgao: 'órgão', orgaos: 'órgãos',
@@ -357,8 +358,12 @@ const TYPO = {
   medciacao: 'medicação', cistesctomia: 'cistectomia', apendicetomia: 'apendicectomia', backgorund: 'background',
   prepitações: 'crepitações', prepitacoes: 'crepitações', colecistecomia: 'colecistectomia', laparatomia: 'laparotomia',
   herniorafia: 'herniorrafia', abdomem: 'abdome', deambulaçao: 'deambulação', evoluçao: 'evolução',
-  cesaria: 'cesárea', cesarea: 'cesárea', cesarias: 'cesáreas', cesareas: 'cesáreas', exerese: 'exérese', laparatomia_: 'laparotomia'
+  cesaria: 'cesárea', cesarea: 'cesárea', cesarias: 'cesáreas', cesareas: 'cesáreas', exerese: 'exérese', laparatomia_: 'laparotomia',
+  sme: 'sem', smе_: 'sem', cmo: 'com', ocm: 'com', qeu: 'que', tme: 'tem', precptoria: 'preceptoria', preceptorai: 'preceptoria', preceptroia: 'preceptoria',
+  eucardica: 'eucárdica', eucardico: 'eucárdico', normocardica: 'normocárdica', normocardico: 'normocárdico', taquicardica: 'taquicárdica', taquicardico: 'taquicárdico',
+  bradicardica: 'bradicárdica', bradicardico: 'bradicárdico'
 };
+delete TYPO['smе_'];
 delete TYPO.laparatomia_;
 const ACR = {
   fid: 'FID', fie: 'FIE', hcd: 'HCD', hce: 'HCE', fo: 'FO', upa: 'UPA', ubs: 'UBS', ama: 'AMA', ps: 'PS', uti: 'UTI',
@@ -370,8 +375,10 @@ const ACR = {
   npt: 'NPT', atb: 'ATB', tno: 'TNO', le: 'LE', vlp: 'VLP', dc: 'DC', tqt: 'TQT', cross: 'CROSS', apa: 'APA',
   tcle: 'TCLE', tev: 'TEV', ic: 'IC', cg: 'CG', hsp: 'HSP', epm: 'EPM', sus: 'SUS', ecg: 'ECG', rnm: 'RNM', paf: 'PAF',
   fab: 'FAB', tce: 'TCE', trm: 'TRM', hdb: 'HDB', itu: 'ITU', cc: 'CC', pcr: 'PCR', inr: 'INR', ttpa: 'TTPA',
-  dih: 'DIH', dah: 'DAH', chaae: 'CHAAE', aaa: 'AAA', brnf: 'BRNF', rcr: 'RCR', sbar: 'SBAR', hgt: 'HGT', ivas: 'IVAS', covid: 'COVID', hb: 'Hb', ht: 'Ht'
+  dih: 'DIH', dah: 'DAH', chaae: 'CHAAE', aaa: 'AAA', brnf: 'BRNF', rcr: 'RCR', sbar: 'SBAR', hgt: 'HGT', ivas: 'IVAS', covid: 'COVID', hb: 'Hb', ht: 'Ht',
+  scg: 'SCG', gcs: 'GCS', pifr: 'PIFR', fcc: 'FCC', tec: 'TEC', bcnf: 'BCNF', bnf: 'BNF', od: 'OD', oe: 'OE', aa: 'AA', mmii_: 'MMII'
 };
+delete ACR.mmii_;
 const PROPER = {
   gomes: 'Gomes', tokyo: 'Tokyo', hinchey: 'Hinchey', wses: 'WSES', rutherford: 'Rutherford', sakita: 'Sakita',
   balthazar: 'Balthazar', bismuth: 'Bismuth', strasberg: 'Strasberg', glasgow: 'Glasgow', alvarado: 'Alvarado',
@@ -425,7 +432,7 @@ function signs(s) {
   s = s.replace(/(^|[^\p{L}])(diurese)\s*\+(?![\p{L}\d+])/giu, '$1$2 presente');
   return crase(s);
 }
-const CRASE_W = 'palpa[çc][ãa]o|percuss[ãa]o|ausculta|inspe[çc][ãa]o|descompress[ãa]o|mobiliza[çc][ãa]o|direita|esquerda|beira[- ]leito|beira do leito|noite|tarde|custa d[eo]';
+const CRASE_W = 'palpa[çc][ãa]o|percuss[ãa]o|ausculta|inspe[çc][ãa]o|descompress[ãa]o|mobiliza[çc][ãa]o|manipula[çc][ãa]o|movimenta[çc][ãa]o|flex[ãa]o|extens[ãa]o|compress[ãa]o|digitopress[ãa]o|direita|esquerda|beira[- ]leito|beira do leito|noite|tarde|custa d[eo]';
 function crase(s) {
   s = s.replace(new RegExp(`(^|[^\\p{L}])([aA])(\\s+)(${CRASE_W})(?![\\p{L}])`, 'gu'), (m, p, a, sp, w) => p + (a === 'A' ? 'À' : 'à') + sp + w);
   return s.replace(/(^|[^\p{L}])([aA])s(\s+)(\d{1,2}\s*(?:h|:)\s*\d{0,2})/gu, (m, p, a, sp, h) => p + (a === 'A' ? 'Às' : 'às') + sp + h);
@@ -584,11 +591,12 @@ function hpmaText(parts, hoje) {
   if (!/[.!?:)]$/.test(s)) s += '.';
   return s;
 }
+const capsShort = s => !/\p{Ll}/u.test(s) && (s.match(/\p{L}{4,}/gu) || []).some(w => /[AEIOUÁÉÍÓÚÂÊÔÃÕ]/.test(w) && !ACR[low(w)] && !PROPER[low(w)] && !/^[IVXLC]+$/.test(w));
 function lineText(text, hoje, opts) {
   opts = opts || {};
   let s = squash(text);
   if (!s) return '';
-  if (isShout(s) && !opts.keepCase) s = sentenceCase(s);
+  if ((isShout(s) || capsShort(s)) && !opts.keepCase) s = sentenceCase(s);
   s = expandProse(s); s = fixTypos(s);
   if (!opts.noAccents) s = fixAccents(s, opts.accSkip);
   s = signs(s); s = units(s); s = fixDates(s, hoje, opts.dateMode); s = properNames(s, opts.proper); s = lateralize(s);
@@ -986,6 +994,10 @@ function parse(text, hoje, pontos, mode) {
     if (h === null && (ctx === 'ANATOMO' || ctx === 'INTRAOP') && mode !== 'daily') {
       const r = routeLine(F, 'TOP', mode);
       if (r && ['IMG', 'LABS', 'MICRO', 'ATB', 'CTRL'].includes(r)) { push({ key: r, inline: '', lines: [r === 'IMG' ? { item: line } : line] }); continue; }
+    }
+    if (h && h.key === 'EF_EV' && cur && ['EF', 'EF_ADM', 'EF_AMB'].includes(cur.key) && !cur.lines.length && !(cur.inline || '').trim()) {
+      if ((h.inline || '').trim()) cur.inline = h.inline;
+      continue;
     }
     if (h) {
       let inl = h.inline || '';
@@ -1761,6 +1773,8 @@ function efLines(text, hoje, adm) {
   return parts.map(p => {
     p = p.trim().replace(/^[,;]\s*/, '');
     if (!p) return '';
+    if (isShout(p)) p = sentenceCase(p);
+    p = p.replace(/[,;]+\s*$/, '');
     const toks = p.split(/\s+/);
     if (toks.length > 1 && toks.every(t => GENERAL_TOK.has(low(t).replace(/[,;.]$/, '')))) p = toks.map(t => t.replace(/[,;.]$/, '')).join(', ');
     p = p.replace(/[;.]+\s*$/, '');
@@ -1778,7 +1792,10 @@ function efLines(text, hoje, adm) {
 }
 /* redação do exame (só forma): sinais "+/-" por extenso, "doloroso em FID" -> "à palpação de FID", dreno com débito e aspecto */
 function efStyle(p) {
+  p = crase(p);
+  p = p.replace(/(?<![\p{L}])(scg|gcs|pifr|fcc|tec|bcnf|bnf|brnf|rcr|beg|reg|meg|lote|chaaa|chaae|rha|mmii|mmss)(?![\p{L}])/giu, m => m.toUpperCase());
   p = p.replace(/(?<![\p{L}])MV\s*\+(?![\p{L}\d+])/gu, 'MV presente').replace(/(?<![\p{L}])MV\s*-(?![\p{L}\d])/gu, 'MV ausente');
+  p = p.replace(/((?<![\p{L}])(?:eupneic[oa]|em)\s+)aa(?![\p{L}])/gu, '$1AA');
   p = p.replace(/doloros([oa])\s+leve(mente)?(?![\p{L}])/giu, 'levemente doloros$1').replace(/(?<![\p{L}])peri[\s-]?FO(?![\p{L}])/gu, 'ao redor da FO');
   p = p.replace(/doloros([oa])\s+(?:em|no|na)\s+(?=(?:FID|FIE|HCD|HCE|HD|HE|epig[aá]strio|mesog[aá]strio|hipog[aá]strio|flanco)\b)/gu, 'doloros$1 à palpação de ');
   p = p.replace(/doloros([oa])\s+(?=ao redor)/gu, 'doloros$1 à palpação ');
@@ -1834,8 +1851,10 @@ function imgEntries(sec, hoje, pontos) {
     if (/sem laudo/i.test(paren + ' ' + headTxt)) { imp = true; paren = paren.replace(/sem laudo\s*,?\s*/i, '').trim(); H = imgHead(headTxt.replace(/\(?\s*sem laudo\s*\)?/i, '')); }
     const extPar = paren ? ` (${paren})` : '';
     const dpart = dt && dt.index < 120 ? ' ' + dS(dt.o) : '';
-    const im = cl.lines.length ? cl.lines[0].match(/^\s*impress[ãa]o da (equipe|cirurgia geral|cg)\s*:?\s*/i) : null;
-    if (im) { imp = true; if (/cirurgia|cg/i.test(im[1])) who = 'cg'; cl.lines[0] = cl.lines[0].slice(im[0].length); }
+    if (cl.lines.length) { const sl = cl.lines[0].match(/^\s*(?:sem laudo(?:\s+oficial)?|laudo pendente|aguardando laudo)\s*[,;.:\-–—]?\s*/i); if (sl) { imp = true; cl.lines[0] = cl.lines[0].slice(sl[0].length); } }
+    const im = cl.lines.length ? cl.lines[0].match(/^\s*impress[ãa]o\s+(?:d[ao]|por|pela|pelo)\s+(?:equipe\s+(?:d[ao]\s+)?)?(cirurgia geral|cg|equipe|cirurgia)(?![\p{L}])\s*[:\-–—]?\s*/iu) : null;
+    if (im) { imp = true; if (/cirurgia|cg/i.test(im[0])) who = 'cg'; cl.lines[0] = cl.lines[0].slice(im[0].length); }
+    if (imp && dt == null && pontos.length && /^Imagem: data não informada/.test(pontos[pontos.length - 1])) pontos[pontos.length - 1] += ' (sem laudo)';
     const body = laudoText(cl, hoje);
     const label = imp ? ` (sem laudo) – IMPRESSÃO DA ${who === 'cg' ? 'CIRURGIA GERAL' : 'EQUIPE'}:` : ':';
     const first = `- ${H}${dpart}${extPar}${label}`;
@@ -1870,6 +1889,8 @@ function laudoText(cl, hoje) {
   if (shout) t = sentenceCase(t);
   t = fixTypos(t); t = fixAccents(t); t = units(t);
   t = t.replace(/(?<![\p{L}])peri\s+(?=\p{Ll}{4,})/gu, 'peri').replace(/(\p{L})\1\1+/gu, '$1$1');
+  t = t.replace(/(?<![\p{L}])([Pp])eri-(?=[aeouáéóúâêô])/gu, '$1eri');
+  t = crase(t);
   t = t.replace(/(\S)\s+[-–]\s+(?=\S)/gu, '$1 – ');
   t = t.replace(/(^|[.!?]\s+)(\p{Ll})/gu, (m, a, b) => a + b.toUpperCase());
   t = properNames(squash(cap1(t)), LAUDO_PROPER);
@@ -2142,6 +2163,7 @@ const CD_ABBR = s => s
   .replace(/(?<![\p{L}])(atb)(?![\p{L}])/giu, 'antibioticoterapia')
   .replace(/(?<![\p{L}])(labs?)(?![\p{L}])/giu, 'exames laboratoriais');
 function cdTitle(q) {
+  q = (q || '').replace(/^[\s,;:\-–—]+|[\s,;:]+$/g, '').replace(/(?<![\p{L}])prec[ep]{0,2}t?or[ia]{1,3}(?![\p{L}])/giu, m => /^[A-Z]/.test(m) ? 'PRECEPTORIA' : 'preceptoria');
   if (!q) return '# CONDUTA:';
   let s = squash(q.replace(/^\(|\)$/g, '').replace(/(^|\s)c\/\s*/gi, '$1com '));
   const F = foldA(s);
@@ -2291,7 +2313,7 @@ function cdItems(sec, hoje, ic) {
     s = fixTypos(s); s = fixAccents(s, ACC_SKIP_CD); s = crase(s); s = units(s); s = fixDates(s, hoje, 'near'); s = properNames(s); s = serviceUpper(s);
     s = cdExpand(s);
     return { l: '- ' + cap1(squash(s)), g, b };
-  }).filter(x => x.l.length > 2);
+  }).filter(x => x.l.length > 2 && /[\p{L}\d]/u.test(x.l.slice(2)));
   const seen = new Set(); items = items.filter(x => !seen.has(x.b + x.l) && seen.add(x.b + x.l));
   const isComm = x => COMM.test(x.l.slice(2)), isClose = x => ic && IC_CLOSE.test(x.l.slice(2));
   const close = items.filter(isClose);
@@ -2447,7 +2469,7 @@ function analyze(text, opts) {
     let prev = null;
     for (let j = s.idx - 1; j >= 0; j--) { if (!DATA.has(secs[j].key) && !['OTHER', 'PROF'].includes(secs[j].key)) { prev = secs[j]; break; } }
     if (prev && (prev.key === 'EVOL' || prev.key === 'REAVAL' || prev.key === 'RECONV')) { prev.exam = (prev.exam || []).concat(allText(s)); s.key = 'EF_USED'; }
-    else if (s.key === 'EF_EV' && by('EVOL').length) { const ev = by('EVOL').slice(-1)[0]; ev.exam = (ev.exam || []).concat(allText(s)); s.key = 'EF_USED'; }
+    else if (s.key === 'EF_EV' && by('EVOL').some(e => e.idx < s.idx)) { const ev = by('EVOL').filter(e => e.idx < s.idx).slice(-1)[0]; ev.exam = (ev.exam || []).concat(allText(s)); s.key = 'EF_USED'; }
     else s.key = 'EF_ADM';
   }
   // SSVV -> EF_ADM
@@ -2987,7 +3009,7 @@ const iarow = $('iarow'), prev = $('prev'), hint = $('hint'), foot = $('foot'), 
 const dia = $('dia'), leito = $('leito'), manter = $('manter'), tabBase = $('tab-base'), tabDia = $('tab-dia'), panBase = $('pan-base'), panDia = $('pan-dia'), diaDot = $('diaDot'), vseg = $('vseg');
 const hasDia = () => !!dia.value.trim();
 let want = 'full';
-const AI_URL = 'https://claude.ai/artifact/X2Xkopkz4TfqWzqgFSkaVw', GH_URL = 'https://viniciosjacinto-cmyk.github.io/Marcosveanholi/padroniza-prontuario/', HUB_URL = '../ferramentas/', BUILD = '20261213-2111';
+const AI_URL = 'https://claude.ai/artifact/X2Xkopkz4TfqWzqgFSkaVw', GH_URL = 'https://viniciosjacinto-cmyk.github.io/Marcosveanholi/padroniza-prontuario/', HUB_URL = '../ferramentas/', BUILD = '20261213-2115';
 if (HUB_URL && !/__HUB/.test(HUB_URL) && !document.documentElement.classList.contains('embed')) $('hubLink').hidden = false;
 const iaLink = $('iaLink'), ghRow = $('ghRow'), ghLink = $('ghLink');
 let SKILL = null;
