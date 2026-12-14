@@ -3009,7 +3009,7 @@ const iarow = $('iarow'), prev = $('prev'), hint = $('hint'), foot = $('foot'), 
 const dia = $('dia'), leito = $('leito'), manter = $('manter'), tabBase = $('tab-base'), tabDia = $('tab-dia'), panBase = $('pan-base'), panDia = $('pan-dia'), diaDot = $('diaDot'), vseg = $('vseg');
 const hasDia = () => !!dia.value.trim();
 let want = 'full';
-const AI_URL = 'https://claude.ai/artifact/X2Xkopkz4TfqWzqgFSkaVw', GH_URL = 'https://viniciosjacinto-cmyk.github.io/Marcosveanholi/padroniza-prontuario/', HUB_URL = '../ferramentas/', BUILD = '20261213-2217';
+const AI_URL = 'https://claude.ai/artifact/X2Xkopkz4TfqWzqgFSkaVw', GH_URL = 'https://viniciosjacinto-cmyk.github.io/Marcosveanholi/padroniza-prontuario/', HUB_URL = '../ferramentas/', BUILD = '20261213-2220';
 if (HUB_URL && !/__HUB/.test(HUB_URL) && !document.documentElement.classList.contains('embed')) $('hubLink').hidden = false;
 const iaLink = $('iaLink'), ghRow = $('ghRow'), ghLink = $('ghLink');
 let SKILL = null;
@@ -3349,7 +3349,8 @@ async function runIA() {
   try {
     const prompt = ultra ? (upd ? buildUltraUpdate(text, today) : buildUltra(text)) : (upd ? buildUpdatePrompt(text, today) : buildPrompt(text));
     const res = await sample(prompt, {
-      modelTier: ultra ? 'default' : nivel.value, signal: my.signal, tools: ultra ? [] : [nlTool],
+      // Ultra-rápido: modelo e esforço fixados a pedido do usuário (Haiku 5.5, esforço baixo); se não der, a plataforma cai no nível padrão
+      ...(ultra ? { model: 'claude-haiku-5-5', effort: 'low', modelTier: 'default' } : { modelTier: nivel.value }), signal: my.signal, tools: ultra ? [] : [nlTool],
       onText: ({ text: whole }) => {
         if (my !== ctrl) return;
         if (!tEscrita && whole && !/^\s*Thinking/i.test(whole)) tEscrita = Date.now();
