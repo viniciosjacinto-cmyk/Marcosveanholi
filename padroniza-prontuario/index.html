@@ -874,6 +874,7 @@ const COMORB_HEAD = /^(?:HAS|DM\s?[12I]?|DLP|ICC|ICFER|IC\b|DRC|IRC|DPOC|FA\b|AS
 const EF_CUE = /^\s*(?:[-•*]\s*)?(?:BEG|REG|MEG|LOTE|LOC\b|CHAA+E?|AAA\b|CORAD[OA]S?\b|DESCORAD|HIDRATAD|DESIDRATAD|ACIANOTIC|ANICTERIC|ICTERIC|EUPNEIC|ABD(?:OME|OMEN)?\b|ABDOMEM|ACV\b|AR\s*:|MV\b|MV\s*\+|BRNF|RCR\b|FLACID|GLASGOW|PUPILAS|EXTREMIDADES|MMII\b|CERVICAL\b|PESCOCO\b|OROFARINGE|TOQUE RETAL|AO EXAME|ECG\s*\d|ECGL)/;
 const KEEP_TODO = (line, F) => /^\s*[⭕⏳✅☑✔❌🔴🟢🟡🟠]/u.test(line) || (F.length < 90 && /^\s*[O○◯]\s+\p{L}+(?:AR|ER|IR|OR)(?![\p{L}])/u.test(F));
 const PROSE_SECS = new Set(['HPMA', 'EVOL', 'REAVAL', 'RECONV', 'QP', 'HD']);
+const EVOL_START = /^\s*(?:[-•*]\s*)?(?:(?:\(?\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\)?|\d{1,2}\s*[ºO°]?\s*(?:DPO|DIH|PO|DIA(?:\s+DE\s+INTERNACAO)?)|(?:DPO|POI?|D)\s*\d{1,2}|DIA\s+\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\s*[:\-–—.]?\s*)?((?:RE)?AVALIO\b|PACIENTE\s+EVOLUI\b|EVOLUI\b)/;
 function parse(text, hoje, pontos, mode) {
   const lines = text.replace(/\r\n?/g, '\n').normalize('NFC').split('\n');
   const secs = [], top = { keep: [], sep: [], unclassified: [], cab: null, daily: [] };
@@ -904,6 +905,28 @@ function parse(text, hoje, pontos, mode) {
       if (!matchHeader(line, F, 'TOP')) { top.keep.push(line); keepMode = true; continue; }
     }
     const ctx = cur ? cur.key : 'TOP';
+    // evolução que começa sem título ("Avalio paciente…", "13/12: Avalio…", "1º DPO: Avalio…"): nunca fica dentro de HD, AP, labs ou EF
+    if (mode !== 'daily') {
+      const em = F.match(EVOL_START);
+      if (em && !['CD', 'REAVAL', 'RECONV', 'AVAL', 'TRAUMA', 'TRAUMAX', 'HPMA', 'QP'].includes(ctx)) {
+        const verbAt = em.index + em[0].length - em[1].length;
+        const prefF = F.slice(0, verbAt);
+        const dated = /\d{1,2}\/\d{1,2}/.test(prefF), dpo = /\d/.test(prefF) && !dated;
+        const verbOK = /AVALIO/.test(em[1]) || dated || dpo;
+        const fresh = ctx !== 'EVOL' || ((cur.inline || cur.lines.length) && /^AVALIO/.test(em[1]));
+        if (verbOK && fresh) {
+          let body = line.slice(verbAt).trim();
+          if (dpo) body = squash(line.slice(0, verbAt)).replace(/^[-•*]\s*/, '').replace(/[\s:\-–—.]+$/, '') + '. ' + body;
+          push({ key: 'EVOL', inline: '', lines: [body], routed: true });
+          continue;
+        }
+      }
+    }
+    // "Reavalio paciente após…" depois da conduta (sem marcador de item): é a # REAVALIAÇÃO do PS (skill 5.16), não item da conduta
+    if (mode !== 'daily' && ctx === 'CD' && !/^\s*[-–—•*▪]\s/.test(line) && /^\s*REAVALIO\b/.test(F) && squash(line).split(/\s+/).length >= 5) {
+      push({ key: 'REAVAL', inline: '', lines: [line.trim()] });
+      continue;
+    }
     // avaliação/conduta de outra equipe (skill 5.11): vai para # AVALIAÇÕES, literal — nunca vira conduta da CG
     const th = teamHeader(line, F, ctx);
     if (th) {
@@ -1007,13 +1030,13 @@ function parse(text, hoje, pontos, mode) {
       const w = squash(line).split(/\s+/).length;
       if (w >= 10 && /[.!?]\s|[.!?]$/.test(line.trim()) && !/^\s*(?:[-–>•*]|>>)/.test(line)) { push({ key: 'HPMA', inline: '', lines: [line], routed: true }); pontos.push('HPMA: parágrafo sem título depois do HD tratado como HPMA — confira'); continue; }
     }
-    if (cur && ['HPMA', 'EVOL', 'REAVAL', 'RECONV', 'QP'].includes(cur.key) && mode !== 'daily') {
+    if (cur && (['HPMA', 'EVOL', 'REAVAL', 'RECONV', 'QP', 'EF', 'EF_ADM', 'EF_EV'].includes(cur.key) || APFAM.has(cur.key)) && mode !== 'daily') {
       const tm = line.match(/^\s*#*\s*([\p{L}][\p{L}\s\/().-]{1,40}?)\s*:\s*$/u);
-      if (tm) {
+      if (tm && !(APFAM.has(cur.key) && /MEDICA|USO|ALERG|CIRURG|HABITO|VICIO|COMORB|ANTECED|TABAG|ETIL|DUM|FAMILI|VACIN|GESTA|PARTO/.test(foldA(tm[1])))) {
         const T = foldA(tm[1]).trim();
         let nx = i + 1; while (nx < lines.length && !lines[nx].trim()) nx++;
         const caps = !/\p{Ll}/u.test(tm[1]), list = nx < lines.length && /^\s*[-•*]\s/.test(lines[nx]);
-        const EXAM = /^(ABD|ABDOME|AR|ACV|AP|EXT|EXTREMIDADES|NEURO|NEUROLOGICO|FO|DRENOS?|OSTOMIAS?|GERAL|PELE|MMII|MMSS|TR|TOQUE RETAL|SSVV|SINAIS VITAIS|CABECA E PESCOCO|TORAX|ESTOMIA)$/;
+        const EXAM = /^(ABD|ABDOME|ABDOMINAL|AR|ACV|AP|CARDIO|CARDIOVASCULAR|PULMONAR|RESP|RESPIRATORIO|EXT|EXTREMIDADES|MEMBROS|NEURO|NEUROLOGICO|FO|FERIDA OPERATORIA|DRENOS?|OSTOMIAS?|ESTOMIAS?|GERAL|ESTADO GERAL|PELE|MMII|MMSS|TR|TOQUE RETAL|SSVV|SINAIS VITAIS|CABECA E PESCOCO|CABECA|PESCOCO|TORAX|MAMAS?|GENITAL|GU|LOCAL|EXAME LOCAL|REGIAO PERIANAL|PERIANAL|INGUINAL|ORL|OROFARINGE|PSIQUICO|AO EXAME|EXAME|EF)$/;
         if ((caps || list) && T.split(/\s+/).length <= 5 && !EXAM.test(T)) { push({ key: 'OTHER', alt: '', form: 'hash', qualifier: '', title: squash(tm[1]), inline: '', lines: [] }); continue; }
       }
     }
@@ -2422,7 +2445,7 @@ function analyze(text, opts) {
   for (const s of secs) {
     if (s.key !== 'EF' && s.key !== 'EF_EV') continue;
     let prev = null;
-    for (let j = s.idx - 1; j >= 0; j--) { if (!DATA.has(secs[j].key)) { prev = secs[j]; break; } }
+    for (let j = s.idx - 1; j >= 0; j--) { if (!DATA.has(secs[j].key) && !['OTHER', 'PROF'].includes(secs[j].key)) { prev = secs[j]; break; } }
     if (prev && (prev.key === 'EVOL' || prev.key === 'REAVAL' || prev.key === 'RECONV')) { prev.exam = (prev.exam || []).concat(allText(s)); s.key = 'EF_USED'; }
     else if (s.key === 'EF_EV' && by('EVOL').length) { const ev = by('EVOL').slice(-1)[0]; ev.exam = (ev.exam || []).concat(allText(s)); s.key = 'EF_USED'; }
     else s.key = 'EF_ADM';
@@ -2964,7 +2987,7 @@ const iarow = $('iarow'), prev = $('prev'), hint = $('hint'), foot = $('foot'), 
 const dia = $('dia'), leito = $('leito'), manter = $('manter'), tabBase = $('tab-base'), tabDia = $('tab-dia'), panBase = $('pan-base'), panDia = $('pan-dia'), diaDot = $('diaDot'), vseg = $('vseg');
 const hasDia = () => !!dia.value.trim();
 let want = 'full';
-const AI_URL = 'https://claude.ai/artifact/X2Xkopkz4TfqWzqgFSkaVw', GH_URL = 'https://viniciosjacinto-cmyk.github.io/Marcosveanholi/padroniza-prontuario/', HUB_URL = '../ferramentas/', BUILD = '20261213-2059';
+const AI_URL = 'https://claude.ai/artifact/X2Xkopkz4TfqWzqgFSkaVw', GH_URL = 'https://viniciosjacinto-cmyk.github.io/Marcosveanholi/padroniza-prontuario/', HUB_URL = '../ferramentas/', BUILD = '20261213-2111';
 if (HUB_URL && !/__HUB/.test(HUB_URL) && !document.documentElement.classList.contains('embed')) $('hubLink').hidden = false;
 const iaLink = $('iaLink'), ghRow = $('ghRow'), ghLink = $('ghLink');
 let SKILL = null;
@@ -3097,6 +3120,7 @@ const p2 = n => String(n).padStart(2, '0');
 const strip = t => String(t || '').replace(/^---[\s\S]*?\n---\s*\n/, '');
 const ATENCAO = [
   '- Nunca escreva na nota droga, dose, via, frequência, valor, data, nome ou achado que não esteja no texto colado. Exemplos das skills e deste pedido são só de formato: nunca copie dados deles.',
+  '- Dois exames físicos podem existir na mesma nota: o da admissão (junto da HPMA, antes ou depois do AP) vai em # EXAME FÍSICO ADMISSIONAL; o do dia, que vem depois da evolução (mesmo escrito só "EF:"), vai em "Ao EF:" dentro da # EVOLUÇÃO. Evolução sem título ("Avalio paciente…", "13/12: Avalio…", "1º DPO: …") é evolução, nunca HD, AP ou labs.',
   '- Labs trazidos de fora (externo, UPA, outro hospital; rótulos como "EXTERNOS:", "(ext)", "Hospital X") levam a origem depois da data, no formato "- DD/MM/AA (externo, <local>): …" (skill 5.6). Nunca perca essa marcação.',
   '- Avaliação ou conduta de outra equipe (Clínica Médica, Cardiologia, UTI…) vai em # AVALIAÇÕES, com os itens dela literais logo abaixo da entrada da especialidade; nunca se mistura à conduta da Cirurgia Geral, e duas condutas de autores diferentes não se fundem (skill 5.11 e 5.15).',
   '- Profilaxias, anticoagulação e demais medicações da conduta ficam exatamente como vieram: dose, via e frequência só quando estiverem escritas no texto colado. Sem dose escrita, a nota sai sem dose. "Anticoagulação plena" não é profilaxia e não muda de nome.'
