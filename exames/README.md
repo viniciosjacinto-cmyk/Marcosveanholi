@@ -7,7 +7,7 @@ Cole o laudo ou arraste o PDF do laboratório (lido no navegador com pdf.js). Sa
 
 Regras da skill exames-marcos que o modo local aplica (conferidas numa bateria com os dois exemplos da skill e mais 40 casos):
 
-- sem data no laudo nem no texto: `- [a confirmar]: …`; horário de coleta, ou o de liberação quando é um só para a linha;
+- sem data no laudo nem no texto: a linha sai sem data e o aviso fica fora da nota (nada de `[a confirmar]` dentro da linha); horário de coleta, ou o de liberação quando é um só para a linha;
 - datas em outros formatos (21.09.2026, 2026-09-21, 10 de dezembro de 2026) viram DD/MM/AAAA; duas datas na mesma linha viram duas linhas;
 - gasometria seriada com hora própria sai em linha própria, com a hora dela;
 - plaquetas e leucócitos sempre no valor completo (98 mil → 98.000; "plaq 98" sem unidade → 98.000, com aviso para conferir);

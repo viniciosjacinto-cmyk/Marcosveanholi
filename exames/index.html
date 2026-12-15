@@ -627,8 +627,8 @@ function assembleLabs(items, avisos) {
       parts.push(`Gasometria: ${gp.join(', ')}${gt ? ` (${gt})` : ''}`);
     } else if (fields.Lact) extra.push({ it: fields.Lact });
     if (parts.length) {
-      const head = inst.date ? `- ${dL(inst.date)}${inst.time ? ` (${inst.time})` : ''}: ` : '- [a confirmar]: ';
-      if (!inst.date) avisos.push('Sem data no laudo nem no texto: a linha saiu com "[a confirmar]" no lugar da data (regra 4 da skill) — troque pela data antes de colar.');
+      const head = inst.date ? `- ${dL(inst.date)}${inst.time ? ` (${inst.time})` : ''}: ` : '- ';
+      if (!inst.date) avisos.push('Data não informada no laudo — a linha saiu sem data: complete à mão.');
       lines.push(head + parts.join(' | '));
       if (inst.date) datesOut.add(dL(inst.date));
     }
@@ -652,7 +652,7 @@ function assembleLabs(items, avisos) {
   if (groupsE.length) {
     const many = new Set(lines.map(l => (l.match(/^- (\d{2}\/\d{2}\/\d{4})/) || [])[1]).filter(Boolean)).size > 1 || new Set(groupsE.map(g => g.date ? dL(g.date) : '')).size > 1;
     const sameDayTimes = g => new Set(groupsE.filter(x => (x.date ? dL(x.date) : '') === (g.date ? dL(g.date) : '')).map(x => x.time || '')).size > 1;
-    frase = 'Exames realizados e não incluídos na linha padronizada: ' + groupsE.map(g => { const sfx = [many ? (g.date ? dL(g.date) : '[a confirmar]') : '', sameDayTimes(g) && g.time ? g.time : ''].filter(Boolean).join(' '); return g.txt + (sfx ? ` (${sfx})` : ''); }).join('; ') + ' — omitidos da linha principal por não fazerem parte do formato padronizado solicitado.';
+    frase = 'Exames realizados e não incluídos na linha padronizada: ' + groupsE.map(g => { const sfx = [many && g.date ? dL(g.date) : '', sameDayTimes(g) && g.time ? g.time : ''].filter(Boolean).join(' '); return g.txt + (sfx ? ` (${sfx})` : ''); }).join('; ') + ' — omitidos da linha principal por não fazerem parte do formato padronizado solicitado.';
   }
   return { lines, frase, conf };
 }
