@@ -1,0 +1,818 @@
+[
+ {
+  "nome": "s1_skill_exemplo1",
+  "hoje": "2026-12-14",
+  "entrada": "Coleta: 10/09/2026 06:10    Liberação: 10/09/2026 08:02\nHemoglobina ........ 10,9 g/dL      (13,5 a 17,5)      L\nHematócrito ........ 33,1 %         (41 a 53)          L\nLeucócitos ......... 14.320 /mm³    (4.000 a 11.000)   H\n  Neutrófilos ...... 11.170 /mm³\n  Linfócitos ....... 1.580 /mm³\n  Monócitos ........ 1.290 /mm³\n  Eosinófilos ...... 230 /mm³\n  Basófilos ........ 50 /mm³\nPlaquetas .......... 312 x10³/µL    (150 a 450)\nUreia .............. 48 mg/dL       (15 a 40)          H\nCreatinina ......... 1,02 mg/dL     (0,70 a 1,30)\nTFG (CKD-EPI) ...... 88 mL/min/1,73m²\nSódio .............. 136 mmol/L     (136 a 145)\nPotássio ........... 3,4 mmol/L     (3,5 a 5,1)        L\nMagnésio ........... 1,6 mg/dL      (1,6 a 2,6)\nPCR ................ 187,4 mg/L     (inferior a 5,0)\nTTPA ............... 31,2 s    Relação: 1,04\nTP ................. 13,8 s    Atividade: 82 %    RNI: 1,12\nLipase ............. em análise\n",
+  "esperado": "- 10/09/2026 (06h10): **Hb 10,9** | **Leuco 14.320** (N/L:7) | Plaq 312.000 | **Ur 48** | Cr 1,02 | Na 136 | **K 3,4** | **PCR 187,4** | TTPa 31,2 (R 1,04) | RNI 1,12\n\nExames realizados e não incluídos na linha padronizada: Magnésio 1,6 — omitidos da linha principal por não fazerem parte do formato padronizado solicitado."
+ },
+ {
+  "nome": "s2_skill_exemplo2",
+  "hoje": "2026-12-14",
+  "entrada": "09/09 hb 11,8 leuco 9.800 plaq 280.000 cr 0,98 na 139 k 3,9\n10/09 08h gaso venosa: ph 7,31 (7,32-7,43) ↓ pco2 48 po2 35 hco3 22,1 be -3,2 lactato 2,9 (0,5-2,2) ↑ cai 1,12 glicose 132\n",
+  "esperado": "- 09/09/2026: Hb 11,8 | Leuco 9.800 | Plaq 280.000 | Cr 0,98 | Na 139 | K 3,9\n- 10/09/2026 (08h): Ca Iônico 1,12 | Gasometria: **PH 7,31**, PCO2 48, PO2 35, HCO3 22,1, **Lactato 2,9** (venosa)\n\nExames realizados e não incluídos na linha padronizada: Glicose 132 (10/09/2026) — omitidos da linha principal por não fazerem parte do formato padronizado solicitado."
+ },
+ {
+  "nome": "t01_sem_data",
+  "hoje": "2026-12-14",
+  "entrada": "Hemoglobina 12,1 g/dL\nLeucocitos 9.800 /mm3\nPlaquetas 250.000 /mm3\nCreatinina 0,9 mg/dL\n",
+  "esperado": "- Hb 12,1 | Leuco 9.800 | Plaq 250.000 | Cr 0,9"
+ },
+ {
+  "nome": "t02_so_liberacao",
+  "hoje": "2026-12-14",
+  "entrada": "Liberado em: 10/09/2026 08:02\nHemoglobina 12,1 g/dL (13,5 a 17,5)\nCreatinina 0,9 mg/dL (0,7 a 1,3)\n",
+  "esperado": "- 10/09/2026 (08h02): **Hb 12,1** | Cr 0,9"
+ },
+ {
+  "nome": "t03_menor_que",
+  "hoje": "2026-12-14",
+  "entrada": "11/09/2026\nPCR <0,5 mg/dL (inferior a 0,5)\nTroponina <0,01\nLeucocitos 11200\n",
+  "esperado": "- 11/09/2026: Leuco 11200 | PCR <0,5\n\nExames realizados e não incluídos na linha padronizada: Troponina <0,01 — omitidos da linha principal por não fazerem parte do formato padronizado solicitado."
+ },
+ {
+  "nome": "t04_notacoes",
+  "hoje": "2026-12-14",
+  "entrada": "09/09/2026: Leucocitos 11200 Plaquetas 250000\n10/09/2026: Leucocitos 10.400 Plaquetas 98 mil\n11/09/2026: Leucocitos 14,32 x10³/µL Plaquetas 152,5 x10³/µL\n",
+  "esperado": "- 09/09/2026: Leuco 11200 | Plaq 250000\n- 10/09/2026: Leuco 10.400 | Plaq 98.000\n- 11/09/2026: Leuco 14.320 | Plaq 152.500"
+ },
+ {
+  "nome": "t05_nl_pct",
+  "hoje": "2026-12-14",
+  "entrada": "12/09/2026\nLeucócitos 9.000 /mm³\nSegmentados 70 %\nBastonetes 5 %\nLinfócitos 15 %\nMonócitos 8 %\n",
+  "esperado": "- 12/09/2026: Leuco 9.000 (N/L:5)"
+ },
+ {
+  "nome": "t06_nl_meio",
+  "hoje": "2026-12-14",
+  "entrada": "12/09/2026\nLeucócitos 7.500 /mm³\nNeutrófilos 13 %\nLinfócitos 2 %\n",
+  "esperado": "- 12/09/2026: Leuco 7.500 (N/L:7)"
+ },
+ {
+  "nome": "t07_hb_controle",
+  "hoje": "2026-12-14",
+  "entrada": "Coleta: 13/09/2026 06:00\nHemoglobina 8,1 g/dL (13,5 a 17,5) L\nCreatinina 1,1 mg/dL (0,7 a 1,3)\nColeta: 13/09/2026 14:30\nHemoglobina 7,4 g/dL (13,5 a 17,5) L\n",
+  "esperado": "- 13/09/2026 (06h00): **Hb 8,1** | Cr 1,1\n- 13/09/2026 (14h30): **Hb 7,4**"
+ },
+ {
+  "nome": "t08_fora_ordem",
+  "hoje": "2026-12-14",
+  "entrada": "15/09/2026 hb 10 cr 1,0\n14/09/2026 hb 11 cr 0,9\n",
+  "esperado": "- 14/09/2026: Hb 11 | Cr 0,9\n- 15/09/2026: Hb 10 | Cr 1,0"
+ },
+ {
+  "nome": "t09_gaso_k_central",
+  "hoje": "2026-12-14",
+  "entrada": "Coleta: 16/09/2026 07:00\nPotássio 4,2 mmol/L (3,5 a 5,1)\nSódio 140 mmol/L (136 a 145)\nGasometria arterial\npH 7,38 (7,35 a 7,45)\npCO2 41 (35 a 45)\npO2 88 (80 a 100)\nHCO3 24 (22 a 26)\nBE 0,3\nSatO2 97 %\nPotássio 3,9 mmol/L\nGlicose 140 mg/dL\nLactato 1,1 (0,5 a 2,2)\n",
+  "esperado": "- 16/09/2026 (07h00): Na 140 | K 4,2 | Gasometria: PH 7,38, PCO2 41, PO2 88, HCO3 24, Lactato 1,1 (arterial)\n\nExames realizados e não incluídos na linha padronizada: K gasometria 3,9 e Glicose 140 — omitidos da linha principal por não fazerem parte do formato padronizado solicitado."
+ },
+ {
+  "nome": "t10_lactato_so",
+  "hoje": "2026-12-14",
+  "entrada": "17/09/2026\nLactato 3,4 mmol/L (0,5 a 2,2) H\nHb 12\n",
+  "esperado": "- 17/09/2026: Hb 12\n\nExames realizados e não incluídos na linha padronizada: **Lactato 3,4** — omitidos da linha principal por não fazerem parte do formato padronizado solicitado."
+ },
+ {
+  "nome": "t11_ttpa_sem_r",
+  "hoje": "2026-12-14",
+  "entrada": "18/09/2026\nTTPA 31,2 s\nRNI 1,05\n",
+  "esperado": "- 18/09/2026: TTPa 31,2 | RNI 1,05"
+ },
+ {
+  "nome": "t12_limite_multiref",
+  "hoje": "2026-12-14",
+  "entrada": "19/09/2026\nBilirrubina total 1,2 mg/dL (até 1,2)\nBilirrubina indireta 0,9 mg/dL (até 0,9)\nHemoglobina 12,5 g/dL (Homens: 13,5 a 17,5 / Mulheres: 12,0 a 16,0)\nCreatinina 1,4 mg/dL (Homens: 0,7 a 1,3 / Mulheres: 0,6 a 1,1)\n",
+  "esperado": "- 19/09/2026: Hb 12,5 | **Cr 1,4** | BT 1,2 | BI 0,9"
+ },
+ {
+  "nome": "t13_blastos",
+  "hoje": "2026-12-14",
+  "entrada": "20/09/2026\nLeucócitos 32.000 /mm³ (4.000 a 11.000) H\nBlastos 4 %\nNeutrófilos 60 %\nLinfócitos 20 %\n",
+  "esperado": "- 20/09/2026: **Leuco 32.000** (N/L:3)\n\nExames realizados e não incluídos na linha padronizada: Blastos 4 — omitidos da linha principal por não fazerem parte do formato padronizado solicitado."
+ },
+ {
+  "nome": "t14_data_iso",
+  "hoje": "2026-12-14",
+  "entrada": "Data da coleta: 2026-09-21 07:15\nHemoglobina 11,0 g/dL\n",
+  "esperado": "- 21/09/2026 (07h15): Hb 11,0"
+ },
+ {
+  "nome": "t15_hoje",
+  "hoje": "2026-12-14",
+  "entrada": "lab de hoje: hb 9,8 leuco 12.000 plaq 300.000 cr 2,1 k 5,6\n",
+  "esperado": "- 14/12/2026: Hb 9,8 | Leuco 12.000 | Plaq 300.000 | Cr 2,1 | K 5,6"
+ },
+ {
+  "nome": "t16_multipaciente",
+  "hoje": "2026-12-14",
+  "entrada": "Leito 12\n13/12 hb 10,2 cr 1,1\nLeito 15\n13/12 hb 8,9 cr 0,8\n",
+  "esperado": "Leito 12\n- 13/12/2026: Hb 10,2 | Cr 1,1\n\nLeito 15\n- 13/12/2026: Hb 8,9 | Cr 0,8"
+ },
+ {
+  "nome": "t17_urina",
+  "hoje": "2026-12-14",
+  "entrada": "22/09/2026\nCreatinina 0,8\nUrina 1\nLeucócitos 25.000 /mL (até 10.000)\nNitrito positivo\nHemácias 5.000 /mL\n",
+  "esperado": "- 22/09/2026: Cr 0,8\n\nExames realizados e não incluídos na linha padronizada: Urina 1: **Leucócitos 25.000**, Nitrito positivo e Hemácias 5.000 — omitidos da linha principal por não fazerem parte do formato padronizado solicitado."
+ },
+ {
+  "nome": "t18_sem_valor",
+  "hoje": "2026-12-14",
+  "entrada": "30/09/2026\nHemoglobina 10,1\nPotássio\nCreatinina 1,0\n",
+  "esperado": "- 30/09/2026: Hb 10,1 | Cr 1,0\n\nNecessita esclarecimento: K de 30/09/2026 (valor não identificado)."
+ },
+ {
+  "nome": "t19_seta",
+  "hoje": "2026-12-14",
+  "entrada": "23/09/2026 PCR 35,2 ↑ hb 12,5 leuco 8.500 cr 0,9\n",
+  "esperado": "- 23/09/2026: Hb 12,5 | Leuco 8.500 | Cr 0,9 | **PCR 35,2**"
+ },
+ {
+  "nome": "t20_lib_diferentes",
+  "hoje": "2026-12-14",
+  "entrada": "Hemoglobina 12,1 g/dL     Liberado em: 24/09/2026 08:02\nCreatinina 0,9 mg/dL      Liberado em: 24/09/2026 09:15\n",
+  "esperado": "- 24/09/2026: Hb 12,1 | Cr 0,9"
+ },
+ {
+  "nome": "t21_datas_na_linha",
+  "hoje": "2026-12-14",
+  "entrada": "09/09 hb 11 cr 1,0 | 10/09 hb 10 cr 1,2\n",
+  "esperado": "- 09/09/2026: Hb 11 | Cr 1,0\n- 10/09/2026: Hb 10 | Cr 1,2"
+ },
+ {
+  "nome": "t22_gaso_seriada",
+  "hoje": "2026-12-14",
+  "entrada": "25/09/2026\nGasometria arterial 06h: pH 7,28 (7,35-7,45) pCO2 50 pO2 70 HCO3 20 lactato 3,1 (0,5-2,2) Na 138 K 3,8 Ca ionico 1,05 Hb 9,1\nGasometria arterial 12h: pH 7,34 (7,35-7,45) pCO2 44 pO2 85 HCO3 22 lactato 2,0 (0,5-2,2)\n",
+  "esperado": "- 25/09/2026 (06h): Hb 9,1 | Na 138 | K 3,8 | Ca Iônico 1,05 | Gasometria: **PH 7,28**, PCO2 50, PO2 70, HCO3 20, **Lactato 3,1** (arterial)\n- 25/09/2026 (12h): Gasometria: **PH 7,34**, PCO2 44, PO2 85, HCO3 22, Lactato 2,0 (arterial)"
+ },
+ {
+  "nome": "t23_diff_parenteses",
+  "hoje": "2026-12-14",
+  "entrada": "26/09/2026 Leuco 12.560 (S 80% L 10%) hb 9,4 plaq 145.000 tgo 45 (até 40) tgp 30 (até 41)\n",
+  "esperado": "- 26/09/2026: Hb 9,4 | Leuco 12.560 (N/L:8) | Plaq 145.000 | **TGO 45** | TGP 30"
+ },
+ {
+  "nome": "t24_cai_central_gaso",
+  "hoje": "2026-12-14",
+  "entrada": "Coleta: 27/09/2026 05:30\nCálcio iônico 1,10 mmol/L (1,12 a 1,32)\nGasometria venosa\npH 7,36\npCO2 46\nCálcio iônico 1,08\n",
+  "esperado": "- 27/09/2026 (05h30): **Ca Iônico 1,10** | Gasometria: PH 7,36, PCO2 46 (venosa)\n\nExames realizados e não incluídos na linha padronizada: Ca Iônico gasometria 1,08 — omitidos da linha principal por não fazerem parte do formato padronizado solicitado."
+ },
+ {
+  "nome": "t25_plaq_sem_unidade",
+  "hoje": "2026-12-14",
+  "entrada": "28/09 hb 9 leuco 9,8 plaq 98 cr 1\n29/09 hb 9,2 leuco 15 plaq 120 cr 0,9\n",
+  "esperado": "- 28/09/2026: Hb 9 | Leuco 9.800 | Plaq 98.000 | Cr 1\n- 29/09/2026: Hb 9,2 | Leuco 15.000 | Plaq 120.000 | Cr 0,9"
+ },
+ {
+  "nome": "t26_formatos_data",
+  "hoje": "2026-12-14",
+  "entrada": "Data: 21.09.2026\nHemoglobina 11,0\nData: 22-09-2026\nHemoglobina 10,5\n",
+  "esperado": "- 21/09/2026: Hb 11,0\n- 22/09/2026: Hb 10,5"
+ },
+ {
+  "nome": "t27_u1",
+  "hoje": "2026-12-14",
+  "entrada": "23/09/2026\nCreatinina 0,8\nU1: leucócitos 25.000 (até 10.000), hemácias 5.000, nitrito positivo\n",
+  "esperado": "- 23/09/2026: Cr 0,8\n\nExames realizados e não incluídos na linha padronizada: Urina 1: **Leucócitos 25.000**, Hemácias 5.000 e Nitrito positivo — omitidos da linha principal por não fazerem parte do formato padronizado solicitado."
+ },
+ {
+  "nome": "t28_relatorio_2pacientes",
+  "hoje": "2026-12-14",
+  "entrada": "Paciente: PACIENTE TESTE A\nColeta: 10/09/2026 06:10\nLeito: 12\nHemoglobina 10,9 g/dL (13,5 a 17,5) L\nCreatinina 1,02 mg/dL (0,70 a 1,30)\nPaciente: PACIENTE TESTE B\nColeta: 11/09/2026 07:00\nLeito: 15\nHemoglobina 9,0 g/dL (13,5 a 17,5) L\nPotássio 5,8 mmol/L (3,5 a 5,1) H\n",
+  "esperado": "Leito: 12\n- 10/09/2026 (06h10): **Hb 10,9** | Cr 1,02\n\nLeito: 15\n- 11/09/2026 (07h00): **Hb 9,0** | **K 5,8**"
+ },
+ {
+  "nome": "t29_topo_data",
+  "hoje": "2026-12-14",
+  "entrada": "13/12\nLeito 12 - JS: hb 10,2 cr 1,1\nLeito 15 - MA: hb 8,9 cr 0,8\n",
+  "esperado": "Leito 12 - JS\n- 13/12/2026: Hb 10,2 | Cr 1,1\n\nLeito 15 - MA\n- 13/12/2026: Hb 8,9 | Cr 0,8"
+ },
+ {
+  "nome": "t30_um_paciente_cabecalho",
+  "hoje": "2026-12-14",
+  "entrada": "Paciente: PACIENTE TESTE A\nLeito: 12\nColeta: 10/09/2026 06:10\nHemoglobina 10,9 g/dL (13,5 a 17,5) L\n",
+  "esperado": "- 10/09/2026 (06h10): **Hb 10,9**"
+ },
+ {
+  "nome": "t31_eas",
+  "hoje": "2026-12-14",
+  "entrada": "24/09/2026\nEAS\npH 6,0\nLeucócitos 3.000 /mL (até 10.000)\nNitrito negativo\nCreatinina 0,9\n",
+  "esperado": "- 24/09/2026: Cr 0,9\n\nExames realizados e não incluídos na linha padronizada: Urina 1: pH 6,0, Leucócitos 3.000 e Nitrito negativo — omitidos da linha principal por não fazerem parte do formato padronizado solicitado."
+ },
+ {
+  "nome": "t32_iso_e_texto",
+  "hoje": "2026-12-14",
+  "entrada": "Coletado em 2026-12-13T06:40:00\nhemoglobina 9,9\n10 de dezembro de 2026: creatinina 1,3\n",
+  "esperado": "- 10/12/2026: Cr 1,3\n- 13/12/2026 (06h40): Hb 9,9"
+ },
+ {
+  "nome": "t33_menor_milhar",
+  "hoje": "2026-12-14",
+  "entrada": "15/09/2026 plaquetas <10 x10³/µL\n",
+  "esperado": "- 15/09/2026: Plaq <10.000"
+ },
+ {
+  "nome": "t34_ref_com_unidade",
+  "hoje": "2026-12-14",
+  "entrada": "16/09/2026\nHemoglobina 12,0 g/dL (13,5 g/dL a 17,5 g/dL)\n",
+  "esperado": "- 16/09/2026: **Hb 12,0**"
+ },
+ {
+  "nome": "t35_sem_unidade_grande",
+  "hoje": "2026-12-14",
+  "entrada": "17/09/2026 leuco 150 plaq 2500\n",
+  "esperado": "- 17/09/2026: Leuco 150 | Plaq 2500"
+ },
+ {
+  "nome": "t36_quarto_leito",
+  "hoje": "2026-12-14",
+  "entrada": "Paciente: PACIENTE TESTE A\nQuarto: 412\nLeito: 2\nColeta: 10/09/2026 06:10\nHemoglobina 10,9 g/dL (13,5 a 17,5) L\n",
+  "esperado": "- 10/09/2026 (06h10): **Hb 10,9**"
+ },
+ {
+  "nome": "t37_rodape_2pacientes",
+  "hoje": "2026-12-14",
+  "entrada": "Paciente: PACIENTE TESTE A\nHemoglobina 10,9 g/dL (13,5 a 17,5) L\nColetado em: 10/09/2026 06:10\nPaciente: PACIENTE TESTE B\nHemoglobina 9,0 g/dL (13,5 a 17,5) L\nColetado em: 11/09/2026 07:00\n",
+  "esperado": "PACIENTE TESTE A\n- 10/09/2026 (06h10): **Hb 10,9**\n\nPACIENTE TESTE B\n- 11/09/2026 (07h00): **Hb 9,0**"
+ },
+ {
+  "nome": "t38_mesmo_paciente_2laudos",
+  "hoje": "2026-12-14",
+  "entrada": "Paciente: PACIENTE TESTE A\nLeito: 12\nColeta: 10/09/2026 06:10\nHemoglobina 10,9 g/dL (13,5 a 17,5) L\nPaciente: PACIENTE TESTE A\nColeta: 10/09/2026 06:10\nCreatinina 1,0 mg/dL (0,7 a 1,3)\n",
+  "esperado": "- 10/09/2026 (06h10): **Hb 10,9** | Cr 1,0"
+ },
+ {
+  "nome": "t39_barra_nao_data",
+  "hoje": "2026-12-14",
+  "entrada": "Ureia  15/40 mg/dL\nCreatinina 1,0\n",
+  "esperado": "- Ur 15 | Cr 1,0"
+ },
+ {
+  "nome": "t40_iso_nascimento",
+  "hoje": "2026-12-14",
+  "entrada": "Data de nascimento: 1980-05-12\nColeta: 2026-12-12 06:15\nHemoglobina 11,1\nProntuário: 1234567-2023\n",
+  "esperado": "- 12/12/2026 (06h15): Hb 11,1"
+ },
+ {
+  "nome": "a01_coleta",
+  "hoje": "2026-12-16",
+  "entrada": "Coleta: 16/12/2026 06:10\nHemoglobina 10,9 g/dL\nCreatinina 1,02 mg/dL\n",
+  "esperado": "- 16/12/2026 (06h10): Hb 10,9 | Cr 1,02"
+ },
+ {
+  "nome": "a02_data_da_coleta",
+  "hoje": "2026-12-16",
+  "entrada": "Data da coleta: 16/12/2026 06:10\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026 (06h10): Hb 10,9"
+ },
+ {
+  "nome": "a03_dt_coleta",
+  "hoje": "2026-12-16",
+  "entrada": "Dt. Coleta: 16/12/2026 06:10\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026 (06h10): Hb 10,9"
+ },
+ {
+  "nome": "a04_coletado_em",
+  "hoje": "2026-12-16",
+  "entrada": "Material coletado em 16/12/2026 às 06:10\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026 (06h10): Hb 10,9"
+ },
+ {
+  "nome": "a05_coleta_sem_ano",
+  "hoje": "2026-12-16",
+  "entrada": "Coleta: 16/12 06:10\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026 (06h10): Hb 10,9"
+ },
+ {
+  "nome": "a06_data_hora_coleta",
+  "hoje": "2026-12-16",
+  "entrada": "Data/Hora da coleta: 16/12/2026 06:10\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026 (06h10): Hb 10,9"
+ },
+ {
+  "nome": "a07_coleta_traco",
+  "hoje": "2026-12-16",
+  "entrada": "Coleta - 16/12/2026 - 06:10\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026 (06h10): Hb 10,9"
+ },
+ {
+  "nome": "b01_liberado_em",
+  "hoje": "2026-12-16",
+  "entrada": "Hemoglobina 10,9 g/dL\nCreatinina 1,02 mg/dL\nLiberado em: 16/12/2026 08:02\n",
+  "esperado": "- 16/12/2026 (08h02): Hb 10,9 | Cr 1,02"
+ },
+ {
+  "nome": "b02_data_liberacao",
+  "hoje": "2026-12-16",
+  "entrada": "Data de liberação: 16/12/2026 08:02\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026 (08h02): Hb 10,9"
+ },
+ {
+  "nome": "b03_dt_liberacao",
+  "hoje": "2026-12-16",
+  "entrada": "Dt. Liberação: 16/12/2026 08:02\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026 (08h02): Hb 10,9"
+ },
+ {
+  "nome": "b04_liberado_por",
+  "hoje": "2026-12-16",
+  "entrada": "Hemoglobina 10,9 g/dL\nLiberado por Dr. Fulano de Tal CRBM 1234 em 16/12/2026 08:02\n",
+  "esperado": "- 16/12/2026 (08h02): Hb 10,9"
+ },
+ {
+  "nome": "b05_liberado_eletron",
+  "hoje": "2026-12-16",
+  "entrada": "Hemoglobina 10,9 g/dL\nConferido e liberado eletronicamente em 16/12/2026 às 08:02\n",
+  "esperado": "- 16/12/2026 (08h02): Hb 10,9"
+ },
+ {
+  "nome": "b06_resultado_liberado",
+  "hoje": "2026-12-16",
+  "entrada": "Hemoglobina 10,9 g/dL\nResultado liberado em 16/12/2026 08:02\n",
+  "esperado": "- 16/12/2026 (08h02): Hb 10,9"
+ },
+ {
+  "nome": "b07_data_hora_lib",
+  "hoje": "2026-12-16",
+  "entrada": "Hemoglobina 10,9 g/dL\nData/Hora Liberação: 16/12/2026 08:02\n",
+  "esperado": "- 16/12/2026 (08h02): Hb 10,9"
+ },
+ {
+  "nome": "c01_data_do_laudo",
+  "hoje": "2026-12-16",
+  "entrada": "Data do laudo: 16/12/2026\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026: Hb 10,9"
+ },
+ {
+  "nome": "c02_laudo_emitido",
+  "hoje": "2026-12-16",
+  "entrada": "Laudo emitido em 16/12/2026 10:22\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026: Hb 10,9"
+ },
+ {
+  "nome": "c03_emissao",
+  "hoje": "2026-12-16",
+  "entrada": "Emissão: 16/12/2026 10:22\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026: Hb 10,9"
+ },
+ {
+  "nome": "c04_data_emissao",
+  "hoje": "2026-12-16",
+  "entrada": "Data de emissão: 16/12/2026\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026: Hb 10,9"
+ },
+ {
+  "nome": "c05_impresso",
+  "hoje": "2026-12-16",
+  "entrada": "Hemoglobina 10,9 g/dL\nImpresso em 16/12/2026 10:22\n",
+  "esperado": "- 16/12/2026: Hb 10,9"
+ },
+ {
+  "nome": "c06_data_resultado",
+  "hoje": "2026-12-16",
+  "entrada": "Data do resultado: 16/12/2026\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026: Hb 10,9"
+ },
+ {
+  "nome": "c07_dt_resultado",
+  "hoje": "2026-12-16",
+  "entrada": "Dt. Resultado: 16/12/2026 08:10\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026 (08h10): Hb 10,9"
+ },
+ {
+  "nome": "c08_data_exame",
+  "hoje": "2026-12-16",
+  "entrada": "Data do exame: 16/12/2026\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026: Hb 10,9"
+ },
+ {
+  "nome": "c09_realizado_em",
+  "hoje": "2026-12-16",
+  "entrada": "Exame realizado em 16/12/2026\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026: Hb 10,9"
+ },
+ {
+  "nome": "c10_validado",
+  "hoje": "2026-12-16",
+  "entrada": "Hemoglobina 10,9 g/dL\nValidado em 16/12/2026 08:02\n",
+  "esperado": "- 16/12/2026 (08h02): Hb 10,9"
+ },
+ {
+  "nome": "c11_aprovacao",
+  "hoje": "2026-12-16",
+  "entrada": "Dt. Aprovação: 16/12/2026 08:02\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026 (08h02): Hb 10,9"
+ },
+ {
+  "nome": "c12_assinado",
+  "hoje": "2026-12-16",
+  "entrada": "Hemoglobina 10,9 g/dL\nAssinado eletronicamente em 16/12/2026 08:02\n",
+  "esperado": "- 16/12/2026 (08h02): Hb 10,9"
+ },
+ {
+  "nome": "d01_entrada",
+  "hoje": "2026-12-16",
+  "entrada": "Entrada: 16/12/2026 05:55\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- Hb 10,9"
+ },
+ {
+  "nome": "d02_recebido",
+  "hoje": "2026-12-16",
+  "entrada": "Recebido em: 16/12/2026 06:40\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026: Hb 10,9"
+ },
+ {
+  "nome": "d03_pedido",
+  "hoje": "2026-12-16",
+  "entrada": "Data do pedido: 15/12/2026\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- Hb 10,9"
+ },
+ {
+  "nome": "d04_solicitacao",
+  "hoje": "2026-12-16",
+  "entrada": "Solicitação: 15/12/2026 22:10\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- Hb 10,9"
+ },
+ {
+  "nome": "d05_atendimento",
+  "hoje": "2026-12-16",
+  "entrada": "Atendimento: 16/12/2026\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- Hb 10,9"
+ },
+ {
+  "nome": "e01_data_meio_linha",
+  "hoje": "2026-12-16",
+  "entrada": "Paciente: PACIENTE TESTE A   Data: 16/12/2026\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026: Hb 10,9"
+ },
+ {
+  "nome": "e02_data_fim_linha",
+  "hoje": "2026-12-16",
+  "entrada": "Hemoglobina 10,9 g/dL 13,5 a 17,5 16/12/2026\nCreatinina 1,0 mg/dL 0,7 a 1,3 16/12/2026\n",
+  "esperado": "- 16/12/2026: **Hb 10,9** | Cr 1,0"
+ },
+ {
+  "nome": "e03_titulo",
+  "hoje": "2026-12-16",
+  "entrada": "Exames laboratoriais de 16/12/2026\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026: Hb 10,9"
+ },
+ {
+  "nome": "e04_lab_data",
+  "hoje": "2026-12-16",
+  "entrada": "lab 16/12: hb 10,9 leuco 9.800 cr 1,0\n",
+  "esperado": "- 16/12/2026: Hb 10,9 | Leuco 9.800 | Cr 1,0"
+ },
+ {
+  "nome": "e05_labs_data",
+  "hoje": "2026-12-16",
+  "entrada": "Labs 16/12 hb 10,9 cr 1,0\n",
+  "esperado": "- 16/12/2026: Hb 10,9 | Cr 1,0"
+ },
+ {
+  "nome": "e06_exames_data",
+  "hoje": "2026-12-16",
+  "entrada": "EXAMES 16/12/2026:\nhb 10,9 cr 1,0\n",
+  "esperado": "- 16/12/2026: Hb 10,9 | Cr 1,0"
+ },
+ {
+  "nome": "e07_data_linha",
+  "hoje": "2026-12-16",
+  "entrada": "16/12 hb 10,9 cr 1,0\n",
+  "esperado": "- 16/12/2026: Hb 10,9 | Cr 1,0"
+ },
+ {
+  "nome": "e08_data_dois_pontos",
+  "hoje": "2026-12-16",
+  "entrada": "Data: 16/12/2026\nhb 10,9 cr 1,0\n",
+  "esperado": "- 16/12/2026: Hb 10,9 | Cr 1,0"
+ },
+ {
+  "nome": "e09_parenteses",
+  "hoje": "2026-12-16",
+  "entrada": "(16/12) hb 10,9 cr 1,0\n",
+  "esperado": "- 16/12/2026: Hb 10,9 | Cr 1,0"
+ },
+ {
+  "nome": "e10_dia",
+  "hoje": "2026-12-16",
+  "entrada": "Dia 16/12: hb 10,9 cr 1,0\n",
+  "esperado": "- 16/12/2026: Hb 10,9 | Cr 1,0"
+ },
+ {
+  "nome": "e11_em",
+  "hoje": "2026-12-16",
+  "entrada": "Em 16/12/2026: hb 10,9 cr 1,0\n",
+  "esperado": "- 16/12/2026: Hb 10,9 | Cr 1,0"
+ },
+ {
+  "nome": "e12_laboratorio_do_dia",
+  "hoje": "2026-12-16",
+  "entrada": "Laboratório do dia 16/12/2026\nHemoglobina 10,9\n",
+  "esperado": "- 16/12/2026: Hb 10,9"
+ },
+ {
+  "nome": "e13_hash",
+  "hoje": "2026-12-16",
+  "entrada": "# LABS 16/12:\nhb 10,9 cr 1,0\n",
+  "esperado": "- 16/12/2026: Hb 10,9 | Cr 1,0"
+ },
+ {
+  "nome": "e14_rodape_carimbo",
+  "hoje": "2026-12-16",
+  "entrada": "Hemoglobina 10,9 g/dL\nCreatinina 1,0 mg/dL\n16/12/2026 08:02 - Dr. Fulano de Tal - CRM 000000\n",
+  "esperado": "- 16/12/2026: Hb 10,9 | Cr 1,0"
+ },
+ {
+  "nome": "e15_emissao_e_pedido",
+  "hoje": "2026-12-16",
+  "entrada": "Pedido: 15/12/2026 22:10   Emissão: 16/12/2026 10:22\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026: Hb 10,9"
+ },
+ {
+  "nome": "e16_entrada_liberacao",
+  "hoje": "2026-12-16",
+  "entrada": "Entrada: 16/12/2026 05:55   Liberação: 16/12/2026 08:02\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026 (08h02): Hb 10,9"
+ },
+ {
+  "nome": "e17_coleta_e_resto",
+  "hoje": "2026-12-16",
+  "entrada": "Pedido: 15/12/2026   Coleta: 16/12/2026 06:10   Liberação: 16/12/2026 08:02   Impresso em 17/12/2026\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026 (06h10): Hb 10,9"
+ },
+ {
+  "nome": "e18_nascimento_so",
+  "hoje": "2026-12-16",
+  "entrada": "Paciente: PACIENTE TESTE A  Nascimento: 01/02/1960\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- Hb 10,9"
+ },
+ {
+  "nome": "e19_nasc_abrev",
+  "hoje": "2026-12-16",
+  "entrada": "DN 01/02/1960  Idade: 66 anos\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- Hb 10,9"
+ },
+ {
+  "nome": "e20_validade",
+  "hoje": "2026-12-16",
+  "entrada": "Hemoglobina 10,9 g/dL\nReagente lote 1234 validade 30/06/2027\n",
+  "esperado": "- Hb 10,9"
+ },
+ {
+  "nome": "e21_duas_datas_soltas",
+  "hoje": "2026-12-16",
+  "entrada": "Hemoglobina 10,9 g/dL (resultado anterior: 11,5 em 10/12/2026)\nCreatinina 1,0\nSão Paulo, 16/12/2026\n",
+  "esperado": "- 16/12/2026: Hb 10,9 | Cr 1,0"
+ },
+ {
+  "nome": "e22_sem_nada",
+  "hoje": "2026-12-16",
+  "entrada": "hb 10,9 leuco 9.800 cr 1,0\n",
+  "esperado": "- Hb 10,9 | Leuco 9.800 | Cr 1,0"
+ },
+ {
+  "nome": "e23_hoje",
+  "hoje": "2026-12-16",
+  "entrada": "hoje: hb 10,9 cr 1,0\n",
+  "esperado": "- 16/12/2026: Hb 10,9 | Cr 1,0"
+ },
+ {
+  "nome": "e24_lab_de_hoje",
+  "hoje": "2026-12-16",
+  "entrada": "lab de hoje hb 10,9 cr 1,0\n",
+  "esperado": "- 16/12/2026: Hb 10,9 | Cr 1,0"
+ },
+ {
+  "nome": "e25_anterior",
+  "hoje": "2026-12-16",
+  "entrada": "Hemoglobina 10,9 g/dL   Resultado anterior: 11,5 g/dL em 10/12/2026\nColeta: 16/12/2026 06:10\n",
+  "esperado": "- 16/12/2026 (06h10): Hb 10,9"
+ },
+ {
+  "nome": "f01_duas_datas_diferentes",
+  "hoje": "2026-12-16",
+  "entrada": "Hemoglobina 10,9 g/dL\nCreatinina 1,0 mg/dL\nFolha gerada 15/12/2026 - visto 16/12/2026\n",
+  "esperado": "- Hb 10,9 | Cr 1,0"
+ },
+ {
+  "nome": "f02_linha_data_inicio",
+  "hoje": "2026-12-16",
+  "entrada": "16/12/2026 06:10 Hemoglobina 10,9 g/dL\n16/12/2026 06:10 Creatinina 1,0 mg/dL\n",
+  "esperado": "- 16/12/2026 (06h10): Hb 10,9 | Cr 1,0"
+ },
+ {
+  "nome": "f03_linhas_datas_fim",
+  "hoje": "2026-12-16",
+  "entrada": "Hemoglobina 10,9 g/dL 13,5 a 17,5 15/12/2026\nHemoglobina 9,8 g/dL 13,5 a 17,5 16/12/2026\n",
+  "esperado": "- 15/12/2026: **Hb 10,9**\n- 16/12/2026: **Hb 9,8**"
+ },
+ {
+  "nome": "f04_impresso_antes_liberado",
+  "hoje": "2026-12-16",
+  "entrada": "Impresso em: 16/12/2026 10:30\nHemoglobina 10,9 g/dL\nLiberado em: 15/12/2026 18:20\n",
+  "esperado": "- 15/12/2026 (18h20): Hb 10,9"
+ },
+ {
+  "nome": "f05_coleta_vazia",
+  "hoje": "2026-12-16",
+  "entrada": "Coleta:    Liberação: 16/12/2026 08:02\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026 (08h02): Hb 10,9"
+ },
+ {
+  "nome": "f06_pa_nao_e_data",
+  "hoje": "2026-12-16",
+  "entrada": "PA 12/8 hb 10,9 cr 1,0\n",
+  "esperado": "- Hb 10,9 | Cr 1,0"
+ },
+ {
+  "nome": "f07_data_depois_parenteses",
+  "hoje": "2026-12-16",
+  "entrada": "hb 10,9 cr 1,0 (lab de 16/12/2026)\n",
+  "esperado": "- 16/12/2026: Hb 10,9 | Cr 1,0"
+ },
+ {
+  "nome": "f08_pacientes_emissao_topo",
+  "hoje": "2026-12-16",
+  "entrada": "Emissão: 16/12/2026\nLeito 12\nhb 10,2 cr 1,1\nLeito 15\nhb 8,9 cr 0,8\n",
+  "esperado": "Leito 12\n- 16/12/2026: Hb 10,2 | Cr 1,1\n\nLeito 15\n- 16/12/2026: Hb 8,9 | Cr 0,8"
+ },
+ {
+  "nome": "f09_internado",
+  "hoje": "2026-12-16",
+  "entrada": "Paciente internado em 01/12/2026\nhb 10,9 cr 1,0\n",
+  "esperado": "- Hb 10,9 | Cr 1,0"
+ },
+ {
+  "nome": "f10_po",
+  "hoje": "2026-12-16",
+  "entrada": "PO 2 de colecistectomia (14/12/2026)\nhb 10,9 cr 1,0\n",
+  "esperado": "- Hb 10,9 | Cr 1,0"
+ },
+ {
+  "nome": "f11_hemograma_data",
+  "hoje": "2026-12-16",
+  "entrada": "Hemograma 16/12/2026 06:10\nHemoglobina 10,9 g/dL\nLeucócitos 9.800 /mm³\n",
+  "esperado": "- 16/12/2026 (06h10): Hb 10,9 | Leuco 9.800"
+ },
+ {
+  "nome": "f12_data_hora",
+  "hoje": "2026-12-16",
+  "entrada": "Data/Hora: 16/12/2026 08:00\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026 (08h00): Hb 10,9"
+ },
+ {
+  "nome": "f13_coleta_sem_ano_valores",
+  "hoje": "2026-12-16",
+  "entrada": "Coleta 16/12 hb 10,9 cr 1,0\n",
+  "esperado": "- 16/12/2026: Hb 10,9 | Cr 1,0"
+ },
+ {
+  "nome": "f14_coletadas_fracao",
+  "hoje": "2026-12-16",
+  "entrada": "Amostras coletadas 2/2\nhb 10,9 cr 1,0\n",
+  "esperado": "- Hb 10,9 | Cr 1,0"
+ },
+ {
+  "nome": "f15_retorno",
+  "hoje": "2026-12-16",
+  "entrada": "Retorno 20/12/2026\nhb 10,9 cr 1,0\n",
+  "esperado": "- Hb 10,9 | Cr 1,0"
+ },
+ {
+  "nome": "f16_laudo_liberado",
+  "hoje": "2026-12-16",
+  "entrada": "Laudo liberado em 16/12/2026 08:02\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026 (08h02): Hb 10,9"
+ },
+ {
+  "nome": "f17_iso_liberado",
+  "hoje": "2026-12-16",
+  "entrada": "Liberado em 2026-12-16 08:02\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026 (08h02): Hb 10,9"
+ },
+ {
+  "nome": "f18_extenso",
+  "hoje": "2026-12-16",
+  "entrada": "16 de dezembro de 2026\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026: Hb 10,9"
+ },
+ {
+  "nome": "f19_traco_nao_e_mes",
+  "hoje": "2026-12-16",
+  "entrada": "Hb 9 - novo exame amanhã\nCr 1 - outros normais\n",
+  "esperado": "- Hb 9 | Cr 1"
+ },
+ {
+  "nome": "f20_resultado_liberado_por",
+  "hoje": "2026-12-16",
+  "entrada": "Hemoglobina 10,9 g/dL\nResultado liberado por Dra. Beltrana CRF 9999 em 16/12/2026 às 08:02\n",
+  "esperado": "- 16/12/2026 (08h02): Hb 10,9"
+ },
+ {
+  "nome": "f21_data_rodape",
+  "hoje": "2026-12-16",
+  "entrada": "Hemoglobina 10,9 g/dL\nCreatinina 1,0 mg/dL\nData: 16/12/2026\n",
+  "esperado": "- 16/12/2026: Hb 10,9 | Cr 1,0"
+ },
+ {
+  "nome": "f22_duas_liberacoes",
+  "hoje": "2026-12-16",
+  "entrada": "Hemoglobina 10,9 g/dL     Liberado em: 16/12/2026 08:02\nCreatinina 0,9 mg/dL      Liberado em: 16/12/2026 09:15\n",
+  "esperado": "- 16/12/2026: Hb 10,9 | Cr 0,9"
+ },
+ {
+  "nome": "f23_coleta_e_data_generica",
+  "hoje": "2026-12-16",
+  "entrada": "Paciente: PACIENTE TESTE A   Data: 10/12/2026\nColeta: 16/12/2026 06:10\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026 (06h10): Hb 10,9"
+ },
+ {
+  "nome": "f24_tabela_data_rotulada",
+  "hoje": "2026-12-16",
+  "entrada": "Hemoglobina 10,9 g/dL   Data: 16/12/2026\nCreatinina 1,0 mg/dL   Data: 16/12/2026\n",
+  "esperado": "- 16/12/2026: Hb 10,9 | Cr 1,0"
+ },
+ {
+  "nome": "f25_operadora",
+  "hoje": "2026-12-16",
+  "entrada": "Operadora: PLANO TESTE   Data: 16/12/2026\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026: Hb 10,9"
+ },
+ {
+  "nome": "f26_ontem_rodape",
+  "hoje": "2026-12-16",
+  "entrada": "hb 10,9 cr 1,0\nontem\n",
+  "esperado": "- 15/12/2026: Hb 10,9 | Cr 1,0"
+ },
+ {
+  "nome": "f27_abril_extenso",
+  "hoje": "2026-12-16",
+  "entrada": "Coleta: 2 de abril de 2026 06:10\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 02/04/2026 (06h10): Hb 10,9"
+ },
+ {
+  "nome": "f28_mes_abreviado",
+  "hoje": "2026-12-16",
+  "entrada": "16/dez/2026\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026: Hb 10,9"
+ },
+ {
+  "nome": "f29_gaso_data",
+  "hoje": "2026-12-16",
+  "entrada": "16/12 Gasometria arterial 06h: pH 7,31 pCO2 48 pO2 80 HCO3 22 lactato 2,0\n",
+  "esperado": "- 16/12/2026 (06h): Gasometria: PH 7,31, PCO2 48, PO2 80, HCO3 22, Lactato 2,0 (arterial)"
+ },
+ {
+  "nome": "f30_cumulativa",
+  "hoje": "2026-12-16",
+  "entrada": "Exame\t15/12/2026\t16/12/2026\tReferência\nHemoglobina\t10,1\t9,6\t13,5 a 17,5\nCreatinina\t1,2\t1,4\t0,7 a 1,3\n",
+  "esperado": "- 15/12/2026: **Hb 10,1** | Cr 1,2\n- 16/12/2026: **Hb 9,6** | **Cr 1,4**"
+ },
+ {
+  "nome": "f31_data_exame_hora",
+  "hoje": "2026-12-16",
+  "entrada": "Data do exame: 16/12/2026 07:30\nHemoglobina 10,9 g/dL\n",
+  "esperado": "- 16/12/2026 (07h30): Hb 10,9"
+ },
+ {
+  "nome": "f32_resultados_de",
+  "hoje": "2026-12-16",
+  "entrada": "Resultados de 16/12/2026\nhb 10,9 cr 1,0\n",
+  "esperado": "- 16/12/2026: Hb 10,9 | Cr 1,0"
+ },
+ {
+  "nome": "f33_coletado_hora",
+  "hoje": "2026-12-16",
+  "entrada": "coletado 16/12 6h\nhb 10,9 cr 1,0\n",
+  "esperado": "- 16/12/2026 (06h): Hb 10,9 | Cr 1,0"
+ },
+ {
+  "nome": "f34_data_generica_com_coleta",
+  "hoje": "2026-12-16",
+  "entrada": "Coleta: 15/12/2026 06:10\nHemoglobina 10,9 g/dL\nPágina 2/3   Data: 16/12/2026 10:22\nCreatinina 1,0 mg/dL\n",
+  "esperado": "- 15/12/2026 (06h10): Hb 10,9 | Cr 1,0"
+ },
+ {
+  "nome": "f35_dia_de_antibiotico",
+  "hoje": "2026-12-16",
+  "entrada": "ATB: ceftriaxona dia 3/7\nDia 3/7 de ceftriaxona\nhb 10,9 cr 1,0\n",
+  "esperado": "- Hb 10,9 | Cr 1,0"
+ },
+ {
+  "nome": "f36_pagina",
+  "hoje": "2026-12-16",
+  "entrada": "Página 1/2\nRH 12/3456\nHemoglobina 10,9 g/dL\nLiberado em: 16/12/2026 08:02\nPágina 2/2\n",
+  "esperado": "- 16/12/2026 (08h02): Hb 10,9"
+ },
+ {
+  "nome": "f37_labs_antigo",
+  "hoje": "2026-12-16",
+  "entrada": "labs 10/08: hb 12 cr 0,9\nlabs 16/12: hb 10,9 cr 1,0\n",
+  "esperado": "- 10/08/2026: Hb 12 | Cr 0,9\n- 16/12/2026: Hb 10,9 | Cr 1,0"
+ },
+ {
+  "nome": "f38_sem_ano_futuro",
+  "hoje": "2026-12-16",
+  "entrada": "Exames 20/12: hb 12 cr 0,9\n",
+  "esperado": "- 20/12/2025: Hb 12 | Cr 0,9"
+ }
+]
