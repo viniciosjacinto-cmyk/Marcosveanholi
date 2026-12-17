@@ -3463,7 +3463,7 @@ const tcImgRow = $('tcImgRow'), tcAdd = $('tcAdd'), tcFile = $('tcFile'), tcTarj
 const tcVidRow = $('tcVidRow'), tcVidTxt = $('tcVidTxt'), tcCrop = $('tcCrop'), tcCropLab = $('tcCropLab'), tcVidDel = $('tcVidDel');
 let aba = 'base', tcLocal = { atencao: '', pront: '', pontos: [], exames: [], vazio: true }, tcIa = null, tcView = 'local', tcWant = 'at', tcStreaming = '', tcCtrl = null, tcImgs = [], imgMax = 0;
 const hints = { nota: hint.textContent, tc: 'Versão local: separa o que o laudo cita, o que nega e o que não menciona. Não interpreta nem cruza com a clínica.' };
-const AI_URL = 'https://claude.ai/artifact/X2Xkopkz4TfqWzqgFSkaVw', GH_URL = 'https://viniciosjacinto-cmyk.github.io/Marcosveanholi/padroniza-prontuario/', HUB_URL = '../ferramentas/', BUILD = '20261216-2311';
+const AI_URL = 'https://claude.ai/artifact/X2Xkopkz4TfqWzqgFSkaVw', GH_URL = 'https://viniciosjacinto-cmyk.github.io/Marcosveanholi/padroniza-prontuario/', HUB_URL = '../ferramentas/', BUILD = '20261217-0035';
 if (HUB_URL && !/__HUB/.test(HUB_URL) && !document.documentElement.classList.contains('embed')) $('hubLink').hidden = false;
 const iaLink = $('iaLink'), ghRow = $('ghRow'), ghLink = $('ghLink');
 let SKILL = null;
@@ -3964,33 +3964,76 @@ async function tcPrep(file) {
 }
 
 /* vídeo: quadros da gravação -> os que mudam -> recorte da área que rola -> mosaicos 2x2 numerados */
-let tcVid = null; // { dur, W, H, sw, sh, frames: [{t, blob, sig}], crop, usaCrop, nQ, nM }
+let tcVid = null; // { dur, W, H, sw, sh, frames: [{t, blob, sig}], crop, usaCrop, nQ, nM, parado, duv }
 const tcTempo = t => { t = Math.max(0, Math.round(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
-const tcSeek = (v, t) => new Promise((res, rej) => {
-  let fim = false;
-  const ok = () => { if (fim) return; fim = true; clearTimeout(to); v.removeEventListener('seeked', ok); res(); };
-  const to = setTimeout(() => { if (fim) return; fim = true; v.removeEventListener('seeked', ok); rej(new Error('seek')); }, 8000);
-  v.addEventListener('seeked', ok);
-  try { v.currentTime = t; } catch (e) { clearTimeout(to); fim = true; v.removeEventListener('seeked', ok); rej(e); }
+const tcPausa = ms => new Promise(r => setTimeout(r, ms));
+/* O Safari (iPhone, iPad, Mac) pode avisar "seeked" antes de o quadro novo existir, e aí o canvas pinta o quadro velho
+   (WebKit 236755). O sinal confiável é o aviso de quadro (requestVideoFrameCallback), pedido antes de mudar o tempo. Só
+   vale o aviso do quadro do ponto pedido: o que começa a menos de `jan` segundos antes dele, ou um quadro longo (tela
+   parada) que já valia no ponto anterior e foi apresentado de novo. Aviso de quadro velho ou adiantado é descartado.
+   Sem aviso que sirva, espera curta. Devolve true quando o quadro foi confirmado. jan = 0: só anda, sem esperar quadro.
+   S.pf guarda o maior número de quadro apresentado já visto. */
+const TC_RVFC = typeof HTMLVideoElement !== 'undefined' && 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
+const tcNum = x => typeof x === 'number' && isFinite(x);
+const tcSeek = (v, t, jan, espera, tAnt, S) => new Promise((res, rej) => {
+  if (v.error) { rej(new Error('formato')); return; }
+  let fim = false, chegou = false, quadro = false, id = null, esp = null;
+  const acaba = err => {
+    if (fim) return;
+    fim = true; clearTimeout(to); clearTimeout(esp);
+    v.removeEventListener('seeked', onS); v.removeEventListener('error', onE);
+    if (id != null) { try { v.cancelVideoFrameCallback(id); } catch (e) {} }
+    if (err) rej(err); else res(quadro);
+  };
+  const pede = () => {
+    try {
+      id = v.requestVideoFrameCallback((agora, m) => {
+        id = null;
+        if (fim) return;
+        const mt = m ? m.mediaTime : NaN, pf = m ? m.presentedFrames : NaN;
+        const novo = !tcNum(pf) || pf > S.pf;
+        if (tcNum(pf) && pf > S.pf) S.pf = pf;
+        if (!tcNum(mt) || (mt <= t + 0.02 && (t - mt < jan || (novo && tAnt != null && mt <= tAnt + 0.02)))) { quadro = true; if (chegou) acaba(); }
+        else pede(); // quadro de outro ponto: continua esperando o deste
+      });
+    } catch (e) { id = null; }
+  };
+  const onS = () => { chegou = true; if (quadro || !jan) acaba(); else esp = setTimeout(acaba, espera); };
+  const onE = () => acaba(new Error('formato'));
+  const to = setTimeout(() => acaba(new Error('seek')), 8000);
+  v.addEventListener('seeked', onS); v.addEventListener('error', onE);
+  if (jan && TC_RVFC) pede();
+  try { v.currentTime = t; } catch (e) { acaba(e); }
 });
-async function tcLerVideo(file, prog) {
-  const url = URL.createObjectURL(file);
+const tcSolta = v => { try { v.pause(); } catch (e) {} try { v.removeAttribute('src'); v.load(); } catch (e) {} v.remove(); };
+function tcAbreVideo(url, limite) {
   const v = document.createElement('video');
   v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto';
   v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
   document.body.appendChild(v);
+  return new Promise((res, rej) => {
+    const sai = err => { clearTimeout(to); v.removeEventListener('loadedmetadata', ok); v.removeEventListener('error', ruim); if (err) { tcSolta(v); rej(err); } else res(v); };
+    const ok = () => sai(), ruim = () => sai(new Error('formato'));
+    const to = setTimeout(() => sai(new Error('tempo')), limite);
+    v.addEventListener('loadedmetadata', ok); v.addEventListener('error', ruim);
+    v.src = url; v.load();
+  });
+}
+async function tcLerVideo(file, prog) {
+  const url = URL.createObjectURL(file);
+  let v = null;
   try {
-    await new Promise((res, rej) => {
-      const to = setTimeout(() => rej(new Error('tempo')), 25000);
-      v.addEventListener('loadedmetadata', () => { clearTimeout(to); res(); }, { once: true });
-      v.addEventListener('error', () => { clearTimeout(to); rej(new Error('formato')); }, { once: true });
-      v.src = url; v.load();
-    });
+    // o WebKit às vezes recusa ou trava o arquivo na primeira abertura: tenta de novo com um <video> novo
+    let erro = null;
+    for (const limite of [8000, 12000, 20000]) {
+      try { v = await tcAbreVideo(url, limite); break; } catch (e) { erro = e; await tcPausa(200); }
+    }
+    if (!v) throw erro;
     // o iPhone só entrega quadro ao canvas depois que o vídeo "tocou" uma vez
-    try { await Promise.race([v.play(), new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
+    try { await Promise.race([v.play(), tcPausa(1500)]); } catch (e) {}
     try { v.pause(); } catch (e) {}
     let dur = v.duration;
-    if (!isFinite(dur) || !(dur > 0)) { try { await tcSeek(v, 1e7); dur = isFinite(v.duration) ? v.duration : v.currentTime; } catch (e) {} }
+    if (!isFinite(dur) || !(dur > 0)) { try { await tcSeek(v, 1e7, 0, 0, null, { pf: -1 }); dur = isFinite(v.duration) ? v.duration : v.currentTime; } catch (e) {} }
     if (!isFinite(dur) || !(dur > 0.2)) throw new Error('duracao');
     const VW = v.videoWidth, VH = v.videoHeight;
     if (!VW || !VH) throw new Error('formato');
@@ -4002,23 +4045,40 @@ async function tcLerVideo(file, prog) {
     const sc = document.createElement('canvas'); sc.width = sw; sc.height = sh;
     const sg = sc.getContext('2d', { willReadFrequently: true });
     const K = Math.max(8, Math.min(72, Math.round(dur * 3)));
-    const frames = [];
-    for (let i = 0; i < K; i++) {
-      const t = Math.max(0.01, Math.min(dur - 0.05, (i + 0.5) / K * dur));
-      await tcSeek(v, t);
+    const jan = Math.max(0.05, Math.min(0.5, dur / K / 2)); // o quadro certo fica a menos de meio passo do ponto pedido
+    const pinta = () => {
       g.drawImage(v, 0, 0, W, H);
       sg.drawImage(cv, 0, 0, sw, sh);
       const d = sg.getImageData(0, 0, sw, sh).data, sig = new Uint8Array(sw * sh);
       for (let p = 0, q = 0; p < d.length; p += 4, q++) sig[q] = (d[p] * 3 + d[p + 1] * 6 + d[p + 2]) / 10;
+      return sig;
+    };
+    const iguais = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+    const frames = new Array(K), S = { pf: -1 };
+    let conf = 0, duv = 0, feitos = 0, ant = null, tAnt = null;
+    // começa pelo último ponto: os quadros que sobram do "play" inicial ficam longe dele e dos primeiros pontos
+    for (const i of [K - 1, ...Array.from({ length: K - 1 }, (x, j) => j)]) {
+      const t = Math.max(0.01, Math.min(dur - 0.05, (i + 0.5) / K * dur));
+      // navegador sem aviso de quadro, ou em que ele não serviu em nenhum dos 4 primeiros pontos: espera fixa menor
+      const ok = await tcSeek(v, t, jan, TC_RVFC && (conf || feitos < 4) ? 250 : 120, tAnt, S);
+      if (ok) conf++;
+      let sig = pinta();
+      // sem confirmação, no primeiro quadro ou quando vem idêntico ao anterior: pode ser o quadro velho ainda na tela; olha de novo
+      if (!ok && (!ant || iguais(sig, ant))) { await tcPausa(150); sig = pinta(); }
+      if (!ok && ant && iguais(sig, ant)) duv++; // continuou igual ao anterior sem confirmação: pausa da gravação ou navegador parado
       const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.86));
       if (!blob) throw new Error('quadro');
-      frames.push({ t, blob, sig });
-      if (prog) prog((i + 1) / K);
+      frames[i] = { t, blob, sig }; ant = sig; tAnt = t;
+      if (prog) prog(++feitos / K);
     }
     // alguns aparelhos entregam quadro preto em vez da imagem: melhor avisar do que mandar mosaico vazio
     if (!frames.some(f => { let t = 0; for (const x of f.sig) t += x; return t / f.sig.length > 4; })) throw new Error('preto');
-    return { dur, W, H, sw, sh, frames, crop: null, usaCrop: true, nQ: 0, nM: 0 };
-  } finally { try { v.removeAttribute('src'); v.load(); } catch (e) {} v.remove(); URL.revokeObjectURL(url); }
+    // nenhum quadro difere do anterior: a gravação está parada, ou o navegador entregou sempre o mesmo quadro
+    let mud = 0;
+    for (let i = 1; i < frames.length; i++) { const a = frames[i].sig, b = frames[i - 1].sig; let d = 0; for (let q = 0; q < a.length; q++) d += Math.abs(a[q] - b[q]); mud = Math.max(mud, d / a.length); }
+    // só dá para desconfiar dos pontos repetidos onde o navegador confirma os outros quadros
+    return { dur, W, H, sw, sh, frames, crop: null, usaCrop: true, nQ: 0, nM: 0, parado: mud < 0.75, duv: conf && duv >= Math.max(3, K * 0.15) ? duv : 0 };
+  } finally { if (v) tcSolta(v); URL.revokeObjectURL(url); }
 }
 /* a área que muda de um quadro para o outro é a imagem sendo rolada; o que fica parado é a moldura do programa */
 function tcRecorte(vd) {
@@ -4047,6 +4107,7 @@ function tcRecorte(vd) {
 /* N quadros espaçados pela mudança da imagem: onde a rolagem parou, não gasta quadro repetido */
 function tcEscolhe(vd, N) {
   const { frames, sw, sh } = vd, K = frames.length, c = vd.usaCrop && vd.crop ? vd.crop : null;
+  if (vd.parado) return [K >> 1]; // todos iguais: um quadro basta
   N = Math.max(1, Math.min(N, K));
   const x0 = c ? Math.floor(c.x * sw) : 0, x1 = c ? Math.ceil((c.x + c.w) * sw) : sw, y0 = c ? Math.floor(c.y * sh) : 0, y1 = c ? Math.ceil((c.y + c.h) * sh) : sh;
   const acc = [0];
@@ -4059,10 +4120,11 @@ function tcEscolhe(vd, N) {
 async function tcMosaicos(vd, idxs) {
   const c = vd.usaCrop && vd.crop ? vd.crop : { x: 0, y: 0, w: 1, h: 1 };
   const asp = (c.w * vd.W) / (c.h * vd.H);
-  const tw = Math.max(160, Math.round(Math.sqrt(1100000 / 4 * asp))), th = Math.max(120, Math.round(tw / asp)), cap = 22;
+  const lado = idxs.length === 1 ? 1 : 2; // quadro único (gravação parada) sai inteiro
+  const tw = Math.max(160, Math.round(Math.sqrt(1100000 / (lado * lado) * asp))), th = Math.max(120, Math.round(tw / asp)), cap = 22;
   const out = [];
   for (let m = 0; m * 4 < idxs.length; m++) {
-    const cv = document.createElement('canvas'); cv.width = tw * 2; cv.height = (th + cap) * 2;
+    const cv = document.createElement('canvas'); cv.width = tw * lado; cv.height = (th + cap) * lado;
     const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height);
     for (let k = 0; k < 4 && m * 4 + k < idxs.length; k++) {
       const n = m * 4 + k, f = vd.frames[idxs[n]], bm = await tcAbre(f.blob);
@@ -4099,7 +4161,7 @@ function tcThumbsDraw() {
   for (const im of tcImgs) {
     const d = document.createElement('div'); d.className = 'thumb';
     im.th.setAttribute('role', 'img');
-    if (im.kind === 'mos') { im.th.setAttribute('aria-label', `Mosaico ${++nM} do vídeo, como será enviado`); d.appendChild(im.th); }
+    if (im.kind === 'mos') { im.th.setAttribute('aria-label', tcVid && tcVid.parado ? 'Quadro do vídeo, como será enviado' : `Mosaico ${++nM} do vídeo, como será enviado`); d.appendChild(im.th); }
     else {
       const k = ++nI;
       im.th.setAttribute('aria-label', `Imagem ${k}, como será enviada`);
@@ -4111,7 +4173,7 @@ function tcThumbsDraw() {
   }
   tcVidRow.hidden = !tcVid;
   if (tcVid) {
-    tcVidTxt.textContent = tcVid.nM ? `Vídeo de ${tcTempo(tcVid.dur)}: ${tcVid.nQ} quadros em ${tcVid.nM} ${tcVid.nM === 1 ? 'mosaico' : 'mosaicos'}${tcVid.crop && tcVid.usaCrop ? ', recortados na área que rola' : ''}.` : 'Vídeo sem vaga: tire uma imagem para ele entrar.';
+    tcVidTxt.textContent = !tcVid.nM ? 'Vídeo sem vaga: tire uma imagem para ele entrar.' : tcVid.parado ? `Vídeo de ${tcTempo(tcVid.dur)}: 1 quadro só, porque todos saíram iguais.` : `Vídeo de ${tcTempo(tcVid.dur)}: ${tcVid.nQ} quadros em ${tcVid.nM} ${tcVid.nM === 1 ? 'mosaico' : 'mosaicos'}${tcVid.crop && tcVid.usaCrop ? ', recortados na área que rola' : ''}.`;
     tcCropLab.hidden = !tcVid.crop; tcCrop.checked = !!tcVid.usaCrop;
   }
 }
@@ -4121,6 +4183,7 @@ const tcFila = fn => { tcPend = tcPend.then(fn, fn); return tcPend; };
 const ehVideo = f => /^video\//.test(f.type || '') || /\.(mov|mp4|m4v|webm|avi|mkv)$/i.test(f.name || '');
 const ehImagem = f => /^image\//.test(f.type || '') || /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(f.name || '');
 const AVISO_ID = ' Confira na miniatura se nome e RH não aparecem.';
+const TC_MOTIVO = { tempo: 'o arquivo não abriu a tempo', formato: 'este navegador não aceitou o formato', duracao: 'não deu para saber a duração', seek: 'o navegador não andou no vídeo', quadro: 'não deu para copiar os quadros' };
 function tcAddFiles(list) {
   const todos = [...(list || [])].filter(Boolean);
   const video = todos.find(ehVideo), files = todos.filter(f => !ehVideo(f) && ehImagem(f));
@@ -4140,11 +4203,11 @@ function tcAddFiles(list) {
         const vd = await tcLerVideo(video, p => { iast.textContent = `Lendo o vídeo… ${Math.round(p * 100)}%`; });
         vd.crop = tcRecorte(vd);
         tcVid = vd;
-      } catch (e) { erroVideo = e && e.message === 'preto' ? 'Este aparelho não entregou os quadros do vídeo (vieram pretos). Abra no computador ou mande prints dos cortes.' : 'Não consegui ler este vídeo aqui (formato ou navegador). Tente MP4 ou MOV, ou mande prints dos cortes.'; }
+      } catch (e) { const m = e && e.message; erroVideo = m === 'preto' ? 'Este aparelho não entregou os quadros do vídeo (vieram pretos). Abra no computador ou mande prints dos cortes.' : `Não consegui ler este vídeo aqui (${TC_MOTIVO[m] || 'formato ou navegador'}). Tente MP4 ou MOV, ou mande prints dos cortes.`; }
     }
     if (tcVid) { try { await tcMontar(); } catch (e) { tcVid = null; tcImgs = tcAvulsas(); erroVideo = erroVideo || 'Não consegui montar os quadros do vídeo.'; } }
     tcThumbsDraw();
-    iast.textContent = erroVideo || (sobrou ? `Máximo de ${imgMax} imagens por análise${tcVid ? ' (o vídeo ocupa pelo menos uma)' : ''}: as demais ficaram de fora.` : falhou ? 'Não consegui abrir uma das imagens (tente print ou JPEG).' : video ? `Vídeo pronto: ${tcVid.nQ} quadros${tcTarja.checked ? ', com tarja nos cantos de cima' : ', sem tarja'}.` + AVISO_ID : (tcTarja.checked ? 'Imagem anexada com tarja nos cantos de cima.' : 'Imagem anexada sem tarja.') + AVISO_ID);
+    iast.textContent = erroVideo || (sobrou ? `Máximo de ${imgMax} imagens por análise${tcVid ? ' (o vídeo ocupa pelo menos uma)' : ''}: as demais ficaram de fora.` : falhou ? 'Não consegui abrir uma das imagens (tente print ou JPEG).' : video ? (tcVid.parado ? `Vídeo pronto, mas todos os quadros saíram iguais: a gravação está parada ou este navegador não entregou os quadros. Vai 1 quadro só${tcTarja.checked ? ', com tarja' : ', sem tarja'}.` : `Vídeo pronto: ${tcVid.nQ} quadros${tcTarja.checked ? ', com tarja nos cantos de cima' : ', sem tarja'}.` + (tcVid.duv ? ` Atenção: em ${tcVid.duv} dos ${tcVid.frames.length} pontos do vídeo a imagem veio igual à anterior sem confirmação do navegador (pausa na gravação ou falha dele): veja nas miniaturas se a série aparece inteira.` : '')) + AVISO_ID : (tcTarja.checked ? 'Imagem anexada com tarja nos cantos de cima.' : 'Imagem anexada sem tarja.') + AVISO_ID);
     render();
   });
 }
@@ -4194,7 +4257,7 @@ function buildTcPrompt(laudo, clin, evol, res, nImg, vid) {
     '- Nunca escreva medida, data, lado, grau ou valor de exame que não esteja no laudo ou na clínica abaixo. Os exemplos da skill são só formato: não copie dados deles.',
     '- Não repita nome, RH, número de atendimento nem data de nascimento, mesmo que apareçam no material.',
     nImg ? `- ${nImg === 1 ? 'Há 1 imagem anexada' : 'Há ' + nImg + ' imagens anexadas'}. Antes de usar, classifique cada uma: documento (foto ou print do laudo) ou imagem de TC. Imagem de TC segue o item 6 da skill: só achado grosseiro, marcado [imagem], sem medida e sem negativo, dizendo o que não é resolvível e o que não foi coberto. Tarjas pretas nos cantos cobrem a identificação: ignore-as.` : '- Não há imagem anexada: não escreva a seção IMPRESSÃO DA EQUIPE nem nada marcado [imagem].',
-    ...(vid ? [`- ${nImg - vid.nM ? (nImg - vid.nM === 1 ? 'A primeira imagem é avulsa' : 'As ' + (nImg - vid.nM) + ' primeiras imagens são avulsas') + '; ' + (vid.nM === 1 ? 'a última é um mosaico' : 'as ' + vid.nM + ' últimas são mosaicos') : (vid.nM === 1 ? 'A imagem é um mosaico' : 'As ' + vid.nM + ' imagens são mosaicos')} 2×2 com ${vid.nQ} quadros tirados, em ordem, de uma gravação de ${tcTempo(vid.dur)} da tela da tomografia sendo rolada. Leia cada mosaico da esquerda para a direita e de cima para baixo; a faixa abaixo de cada quadro traz o número (Q01, Q02…) e o tempo no vídeo. Quadros vizinhos são cortes próximos: um achado só entra se aparecer em pelo menos dois quadros vizinhos ou for inequívoco em um, e sempre com os quadros citados (ex.: Q07–Q09). Entre um quadro e o seguinte há cortes que você não viu: o que não apareceu é "não coberto", nunca ausente. Quadro que não for imagem de TC (menu, lista de séries, texto) não conta como corte. Na IMPRESSÃO DA EQUIPE, a primeira linha diz quantos quadros vieram, o plano e a região que eles cobrem.`] : []),
+    ...(vid ? [vid.parado ? `- ${nImg > 1 ? 'A última imagem' : 'A imagem'} é um quadro único tirado de uma gravação de ${tcTempo(vid.dur)} da tela da tomografia em que nada mudou (todos os quadros saíram iguais). Trate como uma imagem avulsa de TC; a faixa abaixo dela traz o número (Q01) e o tempo no vídeo.` : `- ${nImg - vid.nM ? (nImg - vid.nM === 1 ? 'A primeira imagem é avulsa' : 'As ' + (nImg - vid.nM) + ' primeiras imagens são avulsas') + '; ' + (vid.nM === 1 ? 'a última é um mosaico' : 'as ' + vid.nM + ' últimas são mosaicos') : (vid.nM === 1 ? 'A imagem é um mosaico' : 'As ' + vid.nM + ' imagens são mosaicos')} 2×2 com ${vid.nQ} quadros tirados, em ordem, de uma gravação de ${tcTempo(vid.dur)} da tela da tomografia sendo rolada. Leia cada mosaico da esquerda para a direita e de cima para baixo; a faixa abaixo de cada quadro traz o número (Q01, Q02…) e o tempo no vídeo. Quadros vizinhos são cortes próximos: um achado só entra se aparecer em pelo menos dois quadros vizinhos ou for inequívoco em um, e sempre com os quadros citados (ex.: Q07–Q09). Entre um quadro e o seguinte há cortes que você não viu: o que não apareceu é "não coberto", nunca ausente. Quadro que não for imagem de TC (menu, lista de séries, texto) não conta como corte. Na IMPRESSÃO DA EQUIPE, a primeira linha diz quantos quadros vieram, o plano e a região que eles cobrem.`] : []),
     ...(!laudo && nImg ? ['- Não veio laudo em texto: se nenhuma imagem for o laudo, trate como exame sem laudo.'] : []),
     ...(!(clin || evol || res) ? ['- Não veio clínica: faça a leitura e diga em CONFERIR, em uma linha, qual dado clínico mudaria a interpretação.'] : []),
     '',
@@ -4228,7 +4291,7 @@ async function runTcIA() {
   if (tcCtrl) return;
   const bruto = tcBox.value.trim(), laudo = bruto ? (PPC.tcSemId(bruto) || bruto) : '', clin = src.value.trim(), evol = dia.value.trim(), res = tcClin.value.trim();
   const imgs = tcImgs.map(x => x.blob).filter(Boolean).slice(0, imgMax || 0);
-  const vid = tcVid && tcVid.nM ? { nM: tcImgs.filter(x => x.kind === 'mos' && x.blob).length, nQ: tcVid.nQ, dur: tcVid.dur } : null;
+  const vid = tcVid && tcVid.nM ? { nM: tcImgs.filter(x => x.kind === 'mos' && x.blob).length, nQ: tcVid.nQ, dur: tcVid.dur, parado: !!tcVid.parado, duv: tcVid.duv || 0, K: tcVid.frames.length } : null;
   if (vid && !vid.nM) { iast.textContent = 'Os quadros do vídeo não ficaram prontos: anexe o vídeo de novo.'; return; }
   if (!laudo && !imgs.length) { iast.textContent = imgMax ? 'Cole o laudo ou anexe imagens ou vídeo da TC primeiro.' : 'Cole o laudo da TC primeiro.'; return; }
   if (!SKILL || !SKILL.tomografias || !sample) { iast.textContent = 'A análise com IA não está disponível nesta versão.'; return; }
@@ -4270,7 +4333,7 @@ async function runTcIA() {
       const lista = [...new Set(bad.map(b => `${b.tipo} "${b.txt}"`))].slice(0, 8).join('; ');
       pts.unshift(imgs.length ? `ATENÇÃO: há na análise o que não está no texto colado (${lista}). Se não veio de algo escrito na imagem, é erro: confira.` : `ATENÇÃO: a IA escreveu o que não está no laudo nem na clínica (${lista}). Está marcado em vermelho: confira antes de usar.`);
     }
-    if (vid) pts.unshift(`Vídeo: a IA viu ${vid.nQ} quadros da gravação, não a série inteira. O que não apareceu nos quadros não foi visto.`);
+    if (vid) pts.unshift(vid.parado ? 'Vídeo: todos os quadros saíram iguais (gravação parada, ou o navegador não entregou os quadros); a IA viu 1 quadro só.' : `Vídeo: a IA viu ${vid.nQ} quadros da gravação, não a série inteira. O que não apareceu nos quadros não foi visto.` + (vid.duv ? ` Em ${vid.duv} dos ${vid.K} pontos lidos a imagem veio repetida sem confirmação do navegador: parte da gravação pode ter ficado de fora.` : ''));
     if (imgs.length) pts.unshift('Leitura de imagem por IA é rascunho, nunca laudo: confira na estação ou com a radiologia.');
     if (clin) pts.unshift('Clínica: usei o prontuário da 1ª aba — confira se é do mesmo paciente.');
     tcIa = { atencao: p.atencao, pront, exames, pontos: [...new Set(pts)], bad };
