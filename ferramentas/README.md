@@ -2,7 +2,7 @@
 
 Página única com as ferramentas da Cirurgia Geral em abas:
 
-- **Prontuário** — padroniza a nota no padrão do serviço (aba "Evolução do dia" para atualizar a evolução).
+- **Prontuário** — padroniza a nota no padrão do serviço (aba "Evolução do dia" para atualizar a evolução; aba "Tomografias" para o laudo da TC: o que ele cita, nega e não menciona, mais o bloco de # EXAMES DE IMAGEM).
 - **Exames, culturas e AP** — cola o laudo ou arrasta o PDF do laboratório: linha EXAMES MARCOS com N/L e alterados em negrito; culturas e anatomopatológicos com a versão ultrarresumida.
 - **Interconsulta** — parágrafo da IC no padrão HSP a partir de campos ou da nota padronizada.
 

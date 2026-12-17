@@ -1,0 +1,996 @@
+[
+ {
+  "nome": "formal-apendicite",
+  "hoje": "2026-12-16",
+  "laudo": "TOMOGRAFIA COMPUTADORIZADA DE ABDOME TOTAL\nPaciente: PACIENTE TESTE A   Idade: 54 anos\nData de nascimento: 03/02/1972\nRH: 0000001\nData do exame: 15/12/2026\n\nINDICAÇÃO: Dor abdominal. Avaliar apendicite.\n\nTÉCNICA: Exame realizado em equipamento multislice, com aquisições antes e após a injeção endovenosa do meio de contraste iodado.\n\nANÁLISE:\nFígado de dimensões normais, contornos regulares e atenuação homogênea.\nVesícula biliar normodistendida, de paredes finas, sem cálculos radiodensos.\nApêndice cecal de calibre aumentado (1,4 cm), com paredes espessadas e realce parietal, associado a densificação da gordura adjacente e apendicolito na base.\nPequena quantidade de líquido livre na pelve.\nAusência de pneumoperitônio.\nAlças intestinais de calibre normal, sem espessamento parietal.\nNão há linfonodomegalias.\n\nIMPRESSÃO:\nSinais de apendicite aguda, com apendicolito e pequena quantidade de líquido livre na pelve. Sem sinais de perfuração.\n\nDr. Fulano de Tal - CRM 000000",
+  "clinica": "# HD:\n- Apendicite aguda?\n\n\n# HPMA: dor em FID há 2 dias",
+  "resumo": "",
+  "espera": {
+   "titulo": "TC DE ABDOME TOTAL",
+   "data": "15/12/26",
+   "cen": [
+    "apendicite"
+   ],
+   "pos": [
+    "apendice",
+    "apendicolito",
+    "liquido"
+   ],
+   "neg": [
+    "pneumoperit",
+    "perfuracao",
+    "espessalca",
+    "linfonodo",
+    "calculo"
+   ],
+   "nao": [
+    "colecistite",
+    "colecao",
+    "obstrucao"
+   ],
+   "tem": [
+    "IMPRESSÃO DO LAUDO",
+    "NÃO MENCIONADO NO LAUDO (cenário: apendicite)",
+    "Abscesso / fleimão",
+    "CLÍNICA USADA"
+   ],
+   "naoTem": [
+    "PACIENTE TESTE",
+    "0000001",
+    "1972",
+    "Fulano",
+    "LIMITAÇÕES"
+   ],
+   "pr": [
+    "# EXAMES DE IMAGEM:",
+    "- TC DE ABDOME TOTAL 15/12/26:",
+    "IMPRESSÃO:"
+   ],
+   "naoPr": [
+    "PACIENTE TESTE",
+    "0000001",
+    "03/02",
+    "CRM",
+    "Fulano",
+    "Data do exame"
+   ]
+  }
+ },
+ {
+  "nome": "keep-apendicite",
+  "hoje": "2026-12-16",
+  "laudo": "tc abd 18/11: Apêndice cecal de calibre aumentado (1,4 cm), com apendicolito e borramento da gordura adjacente. Coleção periapendicular de 3,2 x 2,1 cm. Ausência de pneumoperitônio.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "titulo": "TC DE ABDOME",
+   "data": "18/11/26",
+   "pos": [
+    "apendice",
+    "apendicolito",
+    "colecao"
+   ],
+   "neg": [
+    "pneumoperit"
+   ],
+   "pr": [
+    "- TC DE ABDOME 18/11/26: Apêndice cecal de calibre aumentado (1,4 cm)"
+   ],
+   "av": [
+    "Sem clínica"
+   ]
+  }
+ },
+ {
+  "nome": "po-colecao",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME E PELVE COM CONTRASTE 16/12/2026\nColeção de 6,2 x 4,1 cm adjacente à anastomose esofagojejunal, com gás de permeio. Sem extravasamento do contraste oral. Pequeno derrame pleural esquerdo. Dreno com extremidade no flanco esquerdo.",
+  "clinica": "# CIRURGIA GERAL #\n\n\n# HD:\n- PO 10/12/26 gastrectomia total em Y de Roux\n> adenocarcinoma gástrico\n\n\n# EVOLUÇÃO: febre e taquicardia",
+  "resumo": "",
+  "espera": {
+   "titulo": "TC DE ABDOME E PELVE COM CONTRASTE",
+   "data": "16/12/26",
+   "cen": [
+    "po"
+   ],
+   "pos": [
+    "colecao",
+    "gaspermeio",
+    "derramepl",
+    "dispositivo"
+   ],
+   "neg": [
+    "extrav"
+   ],
+   "tem": [
+    "NÃO MENCIONADO NO LAUDO (cenário: pós-operatório)",
+    "Deiscência / fístula",
+    "Pneumoperitônio (esperado × excessivo)",
+    "- PO 10/12/26 gastrectomia total em Y de Roux",
+    "O LAUDO NEGA",
+    ". Dreno / sonda / cateter — Dreno com extremidade no flanco esquerdo.",
+    ". Derrame pleural — Pequeno derrame pleural esquerdo."
+   ],
+   "naoTem": [
+    "febre",
+    "OUTROS ACHADOS"
+   ]
+  }
+ },
+ {
+  "nome": "neg-lista",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME 14/12/26: Não há coleções, pneumoperitônio ou líquido livre.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "neg": [
+    "colecao",
+    "pneumoperit",
+    "liquido"
+   ],
+   "pos": [],
+   "tem": [
+    "O LAUDO NEGA"
+   ],
+   "naoTem": [
+    "ALERTAS"
+   ]
+  }
+ },
+ {
+  "nome": "neg-e-positivo",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME 14/12/26: Ausência de pneumoperitônio e pequena quantidade de líquido livre na pelve.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "neg": [
+    "pneumoperit"
+   ],
+   "pos": [
+    "liquido"
+   ]
+  }
+ },
+ {
+  "nome": "nao-exclui",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME 14/12/26: Espessamento parietal do sigmoide. Não se pode excluir pequena perfuração bloqueada.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "duv": [
+    "perfuracao"
+   ],
+   "pos": [
+    "espessalca"
+   ],
+   "tem": [
+    "O LAUDO NÃO FECHA (confira a frase)"
+   ]
+  }
+ },
+ {
+  "nome": "neg-com",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME 14/12/26: Sem sinais de obstrução intestinal, com pequena quantidade de líquido livre entre alças.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "neg": [
+    "obstrucao"
+   ],
+   "pos": [
+    "liquido"
+   ]
+  }
+ },
+ {
+  "nome": "pos-negacao",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME 14/12/26:\nPneumoperitônio: ausente.\nLíquido livre: pequena quantidade na pelve.\nColeções: não observadas.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "neg": [
+    "pneumoperit",
+    "colecao"
+   ],
+   "pos": [
+    "liquido"
+   ]
+  }
+ },
+ {
+  "nome": "sem-e-medida",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME 14/12/26: Fígado sem lesões focais e coleção subfrênica de 3,0 cm.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "duv": [
+    "colecao"
+   ],
+   "neg": [
+    "massa"
+   ]
+  }
+ },
+ {
+  "nome": "sem-contraste",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME SEM CONTRASTE 14/12/2026\nTÉCNICA: Exame realizado sem a administração endovenosa do meio de contraste, o que limita a avaliação de vísceras parenquimatosas e estruturas vasculares.\nANÁLISE: Distensão de alças de delgado com níveis hidroaéreos. Não há pneumoperitônio.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "titulo": "TC DE ABDOME SEM CONTRASTE",
+   "pos": [
+    "obstrucao"
+   ],
+   "neg": [
+    "pneumoperit"
+   ],
+   "tem": [
+    "LIMITAÇÕES DO EXAME",
+    "Sem contraste EV: não avalia realce de parede"
+   ]
+  }
+ },
+ {
+  "nome": "pre-e-pos-contraste",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME 14/12/2026\nTÉCNICA: Aquisições sem contraste e após a injeção endovenosa do meio de contraste iodado, nas fases arterial e portal.\nANÁLISE: Fígado de dimensões normais.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "naoTem": [
+    "LIMITAÇÕES",
+    "Sem contraste EV"
+   ]
+  }
+ },
+ {
+  "nome": "obstrucao-sofrimento",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME E PELVE COM CONTRASTE 15/12/2026\nDistensão de alças de delgado, com ponto de transição na fossa ilíaca direita. Sinal do redemoinho mesentérico. Segmento de íleo com realce parietal reduzido e líquido livre entre alças. Não há pneumatose intestinal nem gás no sistema porta. Ausência de pneumoperitônio.",
+  "clinica": "# HD:\n- AAO por brida?",
+  "resumo": "",
+  "espera": {
+   "cen": [
+    "obstrucao"
+   ],
+   "pos": [
+    "obstrucao",
+    "alcafechada",
+    "isquemia",
+    "liquido"
+   ],
+   "neg": [
+    "pneumatose",
+    "gasporta",
+    "pneumoperit"
+   ],
+   "tem": [
+    "NÃO MENCIONADO NO LAUDO (cenário: obstrução intestinal)",
+    "Hérnia como causa"
+   ]
+  }
+ },
+ {
+  "nome": "isquemia",
+  "hoje": "2026-12-16",
+  "laudo": "ANGIOTOMOGRAFIA DE ABDOME 15/12/2026\nFalha de enchimento na artéria mesentérica superior, a 4 cm da origem. Pneumatose intestinal em alças jejunais. Gás no sistema porta. Líquido livre em pequena quantidade.",
+  "clinica": "",
+  "resumo": "dor desproporcional, FA, lactato alto - isquemia mesentérica?",
+  "espera": {
+   "titulo": "ANGIOTOMOGRAFIA DE ABDOME",
+   "cen": [
+    "isquemia"
+   ],
+   "pos": [
+    "trombose",
+    "pneumatose",
+    "gasporta",
+    "liquido"
+   ],
+   "tem": [
+    "- dor desproporcional, FA, lactato alto - isquemia mesentérica?"
+   ]
+  }
+ },
+ {
+  "nome": "trauma",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME E PELVE COM CONTRASTE 15/12/2026\nLaceração esplênica grau III (AAST), com foco de extravasamento ativo de contraste. Hemoperitônio moderado. Fraturas do 8º ao 10º arcos costais esquerdos. Pequeno pneumotórax à esquerda. Rins sem lesões.",
+  "clinica": "# HD:\n- Trauma contuso - colisão moto x auto\n> TCE leve",
+  "resumo": "",
+  "espera": {
+   "cen": [
+    "trauma"
+   ],
+   "pos": [
+    "orgsolido",
+    "sangativo",
+    "hemoperit",
+    "fratura",
+    "pneumotorax"
+   ],
+   "tem": [
+    "Pseudoaneurisma",
+    "Gás extraluminal"
+   ]
+  }
+ },
+ {
+  "nome": "pancreatite",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME COM CONTRASTE 15/12/2026\nPâncreas aumentado e heterogêneo, com áreas sem realce no corpo. Coleção peripancreática de 5,0 cm, sem gás de permeio. Trombose da veia esplênica. Colelitíase. Pequeno derrame pleural à esquerda.",
+  "clinica": "HD: pancreatite aguda biliar",
+  "resumo": "",
+  "espera": {
+   "cen": [
+    "pancreatite"
+   ],
+   "pos": [
+    "pancreatite",
+    "necrose",
+    "colecao",
+    "trombose",
+    "calculo",
+    "derramepl"
+   ],
+   "neg": [
+    "gaspermeio"
+   ]
+  }
+ },
+ {
+  "nome": "diverticulite",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME E PELVE 15/12/2026\nEspessamento parietal do sigmoide, com divertículos e densificação da gordura adjacente. Coleção pericólica de 3,5 cm com gás de permeio. Sem gás livre à distância. Sem líquido livre.",
+  "clinica": "# HD:\n- Diverticulite aguda Hinchey?",
+  "resumo": "",
+  "espera": {
+   "cen": [
+    "diverticulite"
+   ],
+   "pos": [
+    "espessalca",
+    "diverticulite",
+    "colecao",
+    "gaspermeio"
+   ],
+   "neg": [
+    "pneumoperit",
+    "liquido"
+   ],
+   "tem": [
+    "Fístula"
+   ]
+  }
+ },
+ {
+  "nome": "colecistite",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME 15/12/2026\nVesícula biliar distendida, com paredes espessadas (0,6 cm) e líquido perivesicular. Cálculo impactado no infundíbulo. Vias biliares sem dilatação. Pâncreas sem alterações.",
+  "clinica": "# HD:\n- Colecistite aguda calculosa",
+  "resumo": "",
+  "espera": {
+   "cen": [
+    "biliar"
+   ],
+   "pos": [
+    "colecistite",
+    "liquido",
+    "calculo"
+   ],
+   "neg": [
+    "viabiliar"
+   ],
+   "nao": [
+    "pancreatite"
+   ]
+  }
+ },
+ {
+  "nome": "dois-exames",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE TÓRAX 16/12/2026\nPequeno derrame pleural bilateral. Não há pneumotórax.\n\nTC DE ABDOME 14/12/2026\nColeção subfrênica esquerda de 4,0 cm.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "pr": [
+    "- TC DE ABDOME 14/12/26: Coleção subfrênica esquerda de 4,0 cm.\n- TC DE TÓRAX 16/12/26: Pequeno derrame pleural bilateral. Não há pneumotórax."
+   ],
+   "pos": [
+    "derramepl",
+    "colecao"
+   ],
+   "neg": [
+    "pneumotorax"
+   ],
+   "tem": [
+    "TC DE TÓRAX · 16/12/26",
+    "TC DE ABDOME · 14/12/26"
+   ]
+  }
+ },
+ {
+  "nome": "sem-laudo-equipe",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE CRÂNIO 22/11 (sem laudo) – impressão da equipe: sem sangramentos, hematoma subgaleal frontal",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "pr": [
+    "(sem laudo) – IMPRESSÃO DA EQUIPE:"
+   ],
+   "duv": [
+    "hematoma"
+   ],
+   "tem": [
+    "IMPRESSÃO DA EQUIPE (como veio)",
+    "A IMPRESSÃO NÃO FECHA (confira a frase)"
+   ],
+   "naoTem": [
+    "O LAUDO"
+   ]
+  }
+ },
+ {
+  "nome": "data-do-laudo",
+  "hoje": "2026-12-16",
+  "laudo": "TOMOGRAFIA COMPUTADORIZADA DE ABDOME TOTAL\nData do laudo: 16/12/2026 10:32\nANÁLISE: Hérnia inguinal direita contendo alça de delgado, com sinais de encarceramento e distensão de alças a montante.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "data": "16/12/26",
+   "pos": [
+    "hernia",
+    "encarcer",
+    "obstrucao"
+   ],
+   "av": [
+    "usei a data do laudo (16/12/26)"
+   ],
+   "pr": [
+    "- TC DE ABDOME TOTAL 16/12/26:"
+   ]
+  }
+ },
+ {
+  "nome": "sem-data",
+  "hoje": "2026-12-16",
+  "laudo": "TOMOGRAFIA COMPUTADORIZADA DE ABDOME TOTAL\nANÁLISE: Apêndice não visualizado. Sem sinais inflamatórios na fossa ilíaca direita.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "data": "",
+   "pos": [
+    "naovisto"
+   ],
+   "av": [
+    "data não informada"
+   ],
+   "pr": [
+    "- TC DE ABDOME TOTAL:"
+   ],
+   "naoPr": [
+    "a confirmar"
+   ]
+  }
+ },
+ {
+  "nome": "sem-titulo",
+  "hoje": "2026-12-16",
+  "laudo": "Fígado de dimensões normais. Coleção pélvica de 4,0 cm com realce parietal. Impressão: abscesso pélvico.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "titulo": "TC",
+   "pos": [
+    "colecao"
+   ],
+   "av": [
+    "tratei como TC"
+   ],
+   "tem": [
+    "IMPRESSÃO DO LAUDO\nabscesso pélvico."
+   ]
+  }
+ },
+ {
+  "nome": "tc-anterior-no-corpo",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME 15/12/2026\nColeção subfrênica de 5,0 cm.\nTC anterior de 10/12/2026 mostrava coleção de 2,0 cm.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "data": "15/12/26",
+   "pos": [
+    "colecao"
+   ],
+   "pr": [
+    "- TC DE ABDOME 15/12/26:"
+   ],
+   "tem": [
+    "TC DE ABDOME · 15/12/26"
+   ],
+   "naoTem": [
+    "· 10/12/26"
+   ]
+  }
+ },
+ {
+  "nome": "impressao-numerada",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME 15/12/2026\nIMPRESSÃO: 1. Sem sinais de obstrução intestinal. 2. Coleção pélvica de 4,0 cm.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "neg": [
+    "obstrucao"
+   ],
+   "pos": [
+    "colecao"
+   ]
+  }
+ },
+ {
+  "nome": "sugestivo-afirma",
+  "hoje": "2026-12-16",
+  "laudo": "ANGIOTC DE ABDOME 15/12/2026: Achados sugestivos de isquemia mesentérica aguda.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "pos": [
+    "isquemia"
+   ]
+  }
+ },
+ {
+  "nome": "sugestivo-negado",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME 15/12/2026: Não há sinais sugestivos de apendicite aguda.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "neg": [
+    "apendice"
+   ]
+  }
+ },
+ {
+  "nome": "resolucao",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME 15/12/2026: Resolução da coleção subfrênica descrita no exame anterior.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "neg": [
+    "colecao"
+   ]
+  }
+ },
+ {
+  "nome": "pneumoperitonio-residual",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME 15/12/2026: Pneumoperitônio residual pós-operatório.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "pos": [
+    "pneumoperit"
+   ]
+  }
+ },
+ {
+  "nome": "caixa-alta",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME 15/12/2026\nCOLEÇÃO PÉLVICA DE 4,0 CM COM GÁS DE PERMEIO. AUSÊNCIA DE PNEUMOPERITÔNIO.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "pos": [
+    "colecao",
+    "gaspermeio"
+   ],
+   "neg": [
+    "pneumoperit"
+   ]
+  }
+ },
+ {
+  "nome": "quebra-no-meio",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME 15/12/2026\nNão há coleções organizadas, pneumoperitônio ou líquido\nlivre na cavidade.\nApêndice cecal de calibre aumentado, com\ndensificação da gordura adjacente.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "neg": [
+    "colecao",
+    "pneumoperit",
+    "liquido"
+   ],
+   "pos": [
+    "apendice"
+   ]
+  }
+ },
+ {
+  "nome": "usg",
+  "hoje": "2026-12-16",
+  "laudo": "ULTRASSONOGRAFIA DE ABDOME TOTAL 14/12/2026\nVesícula biliar distendida, de paredes espessadas, com cálculos. Colédoco de calibre normal.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "titulo": "USG DE ABDOME TOTAL",
+   "pos": [
+    "colecistite",
+    "calculo"
+   ],
+   "nao": [
+    "viabiliar"
+   ]
+  }
+ },
+ {
+  "nome": "resumo-po",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME E PELVE 15/12/2026: Coleção pré-sacral de 5,0 cm com gás. Extravasamento do contraste retal junto à anastomose.",
+  "clinica": "",
+  "resumo": "PO5 retossigmoidectomia, febre, leuco 18 mil",
+  "espera": {
+   "cen": [
+    "po"
+   ],
+   "pos": [
+    "colecao",
+    "extrav"
+   ],
+   "tem": [
+    "- PO5 retossigmoidectomia, febre, leuco 18 mil"
+   ]
+  }
+ },
+ {
+  "nome": "cenario-da-indicacao",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME 15/12/2026\nINDICAÇÃO: suspeita de diverticulite.\nANÁLISE: Divertículos no sigmoide, sem sinais inflamatórios.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "cen": [
+    "diverticulite"
+   ],
+   "av": [
+    "Cenário tirado da indicação"
+   ],
+   "neg": [
+    "diverticulite"
+   ]
+  }
+ },
+ {
+  "nome": "bloco-pronto",
+  "hoje": "2026-12-16",
+  "laudo": "# EXAMES DE IMAGEM:\n- USG DE ABDOME 17/11/26 (externo): Colelitíase.\n- TC DE ABDOME E PELVE COM CONTRASTE 20/11/26: Coleção periapendicular de 3,2 x 2,1 cm.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "pr": [
+    "- USG DE ABDOME 17/11/26 (externo): Colelitíase.\n- TC DE ABDOME E PELVE COM CONTRASTE 20/11/26: Coleção periapendicular de 3,2 x 2,1 cm."
+   ],
+   "pos": [
+    "calculo",
+    "colecao"
+   ],
+   "tem": [
+    "USG DE ABDOME · 17/11/26 (externo)"
+   ]
+  }
+ },
+ {
+  "nome": "so-contexto",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE TÓRAX 15/12/2026: Pequeno derrame pleural à direita com atelectasia passiva.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "pos": [
+    "derramepl",
+    "consolid"
+   ],
+   "tem": [
+    "OUTROS ACHADOS"
+   ],
+   "naoTem": [
+    "ALERTAS"
+   ]
+  }
+ },
+ {
+  "nome": "virgula-sem-fecho",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME 15/12/2026: Ausência de pneumoperitônio, líquido livre em pequena quantidade na pelve.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "neg": [
+    "pneumoperit"
+   ],
+   "duv": [
+    "liquido"
+   ]
+  }
+ },
+ {
+  "nome": "e-com-quantidade",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME 15/12/2026: Ausência de pneumoperitônio e líquido livre em pequena quantidade.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "neg": [
+    "pneumoperit"
+   ],
+   "duv": [
+    "liquido"
+   ]
+  }
+ },
+ {
+  "nome": "lista-longa",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME 15/12/2026: Sem sinais de obstrução intestinal, pneumoperitônio, coleções ou líquido livre.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "neg": [
+    "obstrucao",
+    "pneumoperit",
+    "colecao",
+    "liquido"
+   ],
+   "pos": []
+  }
+ },
+ {
+  "nome": "nem",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME 15/12/2026: Não se observam coleções nem sinais de pneumoperitônio. Dreno bem posicionado.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "neg": [
+    "colecao",
+    "pneumoperit"
+   ],
+   "pos": [
+    "dispositivo"
+   ]
+  }
+ },
+ {
+  "nome": "nao-caracterizada",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME 15/12/2026: Fístula enterocutânea não caracterizada. Rotura de aneurisma não evidenciada. Coleções intra-abdominais não foram observadas.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "neg": [
+    "fistula",
+    "perfuracao",
+    "colecao"
+   ]
+  }
+ },
+ {
+  "nome": "nao-caracterizada-antes",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME 15/12/2026: Coleção subfrênica não caracterizada no exame anterior. Hematoma de 3,0 cm não identificado previamente.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "duv": [
+    "colecao"
+   ],
+   "pos": [
+    "hematoma"
+   ]
+  }
+ },
+ {
+  "nome": "fator-obstrutivo-biliar",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME 15/12/2026: Dilatação das vias biliares, sem fator obstrutivo identificado. Alças de calibre normal.",
+  "clinica": "# HD:\n- AAO por brida?",
+  "resumo": "",
+  "espera": {
+   "pos": [
+    "viabiliar"
+   ],
+   "nao": [
+    "obstrucao"
+   ]
+  }
+ },
+ {
+  "nome": "ausencia-de-contraste",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME 15/12/2026: Exame limitado pela ausência de contraste endovenoso. Coleção pélvica.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "pos": [
+    "colecao"
+   ],
+   "tem": [
+    "LIMITAÇÕES DO EXAME",
+    "- Exame limitado pela ausência de contraste endovenoso.",
+    "Sem contraste EV: não avalia realce de parede"
+   ]
+  }
+ },
+ {
+  "nome": "vazio",
+  "hoje": "2026-12-16",
+  "laudo": "   \n  ",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "vazio": true
+  }
+ },
+ {
+  "nome": "nao-e-laudo",
+  "hoje": "2026-12-16",
+  "laudo": "Bom dia, segue em anexo.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "tem": [
+    "Nenhum termo de alerta reconhecido"
+   ]
+  }
+ },
+ {
+  "nome": "porta",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME 15/12/2026: Veia porta pérvia, sem trombos. Trombose parcial da veia mesentérica superior.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "pos": [
+    "trombose"
+   ]
+  }
+ },
+ {
+  "nome": "aneurismas",
+  "hoje": "2026-12-16",
+  "laudo": "ANGIOTC 15/12/2026: Aneurisma da aorta abdominal infrarrenal de 5,2 cm. Pseudoaneurisma do coto da artéria gastroduodenal.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "pos": [
+    "aneurisma",
+    "pseudoaneur"
+   ]
+  }
+ },
+ {
+  "nome": "porem",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME 15/12/2026: Não há evidências de coleções organizadas, porém nota-se líquido livre laminar.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "neg": [
+    "colecao"
+   ],
+   "pos": [
+    "liquido"
+   ]
+  }
+ },
+ {
+  "nome": "extrav-oral",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME 15/12/2026: Extravasamento do contraste oral para a cavidade junto à anastomose. Sem evidência de sangramento ativo.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "pos": [
+    "extrav"
+   ],
+   "neg": [
+    "sangativo"
+   ]
+  }
+ },
+ {
+  "nome": "cabecalho-hospital",
+  "hoje": "2026-12-16",
+  "laudo": "HOSPITAL TESTE\nDepartamento de Diagnóstico por Imagem\nPaciente: PACIENTE TESTE B\nAtendimento: 123456\nData: 12/12/2026\n\nTOMOGRAFIA COMPUTADORIZADA DE ABDOME E PELVE\n\nRelatório:\nHematoma na bainha do reto abdominal esquerdo, medindo 8,0 x 4,0 cm, com foco de extravasamento ativo do meio de contraste.\n\nConclusão: hematoma do reto abdominal com sangramento ativo.\n\nLaudo assinado eletronicamente por Dr. Fulano de Tal CRM 000000 em 12/12/2026 18:40",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "titulo": "TC DE ABDOME E PELVE",
+   "data": "12/12/26",
+   "pos": [
+    "hematoma",
+    "sangativo"
+   ],
+   "pr": [
+    "- TC DE ABDOME E PELVE 12/12/26:"
+   ],
+   "naoPr": [
+    "HOSPITAL",
+    "PACIENTE TESTE",
+    "123456",
+    "Fulano",
+    "Departamento"
+   ],
+   "naoTem": [
+    "HOSPITAL TESTE",
+    "PACIENTE TESTE"
+   ]
+  }
+ },
+ {
+  "nome": "normal",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME E PELVE COM CONTRASTE 15/12/2026\nFígado, baço, pâncreas e rins sem alterações. Alças intestinais de calibre normal. Não há líquido livre, coleções ou pneumoperitônio. Apêndice cecal de calibre normal.\nIMPRESSÃO: Exame sem alterações significativas.",
+  "clinica": "# HD:\n- Dor abdominal a/e",
+  "resumo": "",
+  "espera": {
+   "pos": [],
+   "neg": [
+    "liquido",
+    "colecao",
+    "pneumoperit"
+   ],
+   "nao": [
+    "apendice"
+   ],
+   "naoTem": [
+    "ALERTAS"
+   ],
+   "av": [
+    "Cenário clínico não reconhecido"
+   ]
+  }
+ },
+ {
+  "nome": "massa-muscular",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME 15/12/2026: Redução das massas musculares paravertebrais. Nódulo hepático de 1,2 cm no segmento VI.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "pos": [
+    "massa"
+   ],
+   "tem": [
+    "Nódulo hepático de 1,2 cm"
+   ],
+   "naoTem": [
+    "— Redução das massas"
+   ]
+  }
+ },
+ {
+  "nome": "vesicula-normal",
+  "hoje": "2026-12-16",
+  "laudo": "TC DE ABDOME 15/12/2026: Vesícula biliar normodistendida, de paredes finas e conteúdo homogêneo.",
+  "clinica": "",
+  "resumo": "",
+  "espera": {
+   "nao": [
+    "colecistite"
+   ]
+  }
+ }
+]

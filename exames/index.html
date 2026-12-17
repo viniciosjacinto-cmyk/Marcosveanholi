@@ -288,8 +288,46 @@ const PENDING = /em analise|pendente|cancelad|a liberar|aguardando|nao realizad|
 const TEXTVAL = /^[\s.:=\-–]*(negativ\w*|positiv\w*|nao reagente|reagente|ausentes?|presentes?|tracos|raras?|raros|numeros[ao]s|incontaveis|\+{1,4})/;
 const SECTION = /^\s*(hemograma|eritrograma|leucograma|plaquetograma|bioquimica|coagulograma|gasometria|gaso\b|urina|eas\b|u1\b|sumario de urina|elementos anormais|sedimentoscopia|eletrolitos|funcao renal|funcao hepatica|perfil|marcadores|enzimas)/;
 
+/* Urina 1, U1, EAS: cabeçalho de seção mesmo com o número no nome (antes, "Urina 1"
+   e "U1" não abriam a seção e os leucócitos da urina iam para o Leuco do sangue) */
+const URINA_SEC = /^[ \t]*[-•*#>]*[ \t]*(urina(?:[ \t]+(?:tipo[ \t]+)?(?:1|i|rotina)(?![a-z0-9]))?|u1|eas|urinalise|sumario de urina|parcial de urina|elementos anormais(?:[ \t]+e[ \t]+sedimento\w*)?|sedimentoscopia)(?![a-z0-9])/;
+const ALIAS_START = new RegExp('^(?:' + ALIASES.map(x => x.a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+')).join('|') + ')(?![a-z0-9])');
+
+/* regra 4: outros formatos de data -> DD/MM/AAAA. Com ponto ou hífen, só com ano de
+   4 dígitos (não confunde com 10.400 nem com a faixa 7.35-7.45). */
+const MESES = { jan: 1, fev: 2, mar: 3, abr: 4, mai: 5, jun: 6, jul: 7, ago: 8, set: 9, out: 10, nov: 11, dez: 12 };
+function normDatas(text) {
+  const ok = (d, m) => +d >= 1 && +d <= 31 && +m >= 1 && +m <= 12;
+  return text
+    .replace(/(^|[^\d\/.,-])((?:19|20)\d{2})-(\d{1,2})-(\d{1,2})(?:[T ](\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?(?![\d\/.-])/g,
+      (s, a, y, m, d, hh, mi) => ok(d, m) ? `${a}${p2(d)}/${p2(m)}/${y}${hh ? ' ' + p2(hh) + ':' + mi : ''}` : s)
+    .replace(/(^|[^\d\/.,-])(\d{1,2})([.-])(\d{1,2})\3((?:19|20)\d{2})(?![\d\/.,-])/g,
+      (s, a, d, sep, m, y) => ok(d, m) ? `${a}${p2(d)}/${p2(m)}/${y}` : s)
+    .replace(/(^|[^\d\/.,-])(\d{1,2})(?:[ \t]+de[ \t]+|[\/-])(jan(?:eiro)?|fev(?:ereiro)?|mar(?:[cç]o)?|abr(?:il)?|mai(?:o)?|jun(?:ho)?|jul(?:ho)?|ago(?:sto)?|set(?:embro)?|out(?:ubro)?|nov(?:embro)?|dez(?:embro)?)\.?(?:(?:[ \t]+de[ \t]+|[\/-])((?:19|20)?\d{2}))?(?![a-zA-ZÀ-ÿ\d])/gi,
+      (s, a, d, mes, y) => { const m = MESES[mes.slice(0, 3).toLowerCase()]; return ok(d, m) ? `${a}${p2(d)}/${p2(m)}${y ? '/' + y : ''}` : s; });
+}
+
+/* regra 4: duas datas na mesma linha ("09/09 hb 11 | 10/09 hb 10") -> uma linha por data.
+   Só quebra antes de data precedida de separador e seguida de nome de exame. */
+function splitInlineDates(line) {
+  if (!/\d{1,2}\/\d{1,2}/.test(line)) return line;
+  const F = foldA(line);
+  const re = /([ \t]*[|;•][ \t]*|[ \t]+[-–—][ \t]+|[ \t]{2,}|\t+)(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)([ \t]*\(?[ \t]*(?:as[ \t]+)?(?:\d{1,2}(?:[:h]\d{2}|h))?[ \t]*\)?[ \t]*[:\-–]?[ \t]*)/g;
+  let out = '', last = 0, m;
+  while ((m = re.exec(F))) {
+    if (!F.slice(0, m.index).trim()) continue;
+    const [dd, mm] = m[2].split('/').map(Number);
+    if (!(dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12)) continue;
+    const after = F.slice(m.index + m[0].length);
+    if (!ALIAS_START.test(after) && !/^(?:gaso|hoje|ontem)/.test(after)) continue;
+    out += line.slice(last, m.index) + '\n';
+    last = m.index + m[1].length;
+  }
+  return last ? out + line.slice(last) : line;
+}
+
 function prepLabText(text) {
-  const t = text.replace(/\r\n?/g, '\n').normalize('NFC');
+  const t = text.replace(/\r\n?/g, '\n').normalize('NFC').split('\n').map(splitInlineDates).join('\n');
   return t.split('\n').map(line => {
     if (line.length < 260) return line;
     const F = foldA(line);
@@ -309,7 +347,7 @@ function prepLabText(text) {
 function refsOf(t) {
   const refs = [];
   let m;
-  const rng = /(\d[\d.,]*)\s*(?:a|-|–|ate|à)\s*(\d[\d.,]*)/g;
+  const rng = /(\d[\d.,]*)\s*(?:[a-zµ%³²\/]+(?:\/[a-zµ%³²\d,.]+)*\s+)?(?:a|-|–|ate|à)\s*(\d[\d.,]*)/g;
   while ((m = rng.exec(t))) { const lo = num(m[1]), hi = num(m[2]); if (lo != null && hi != null && hi >= lo) refs.push({ lo, hi, txt: m[0] }); }
   const up = /(?:inferior a|menor que|menor ou igual a|ate|<=?|≤)\s*(\d[\d.,]*)/g;
   while ((m = up.exec(t))) { const hi = num(m[1]); if (hi != null && !refs.some(r => r.txt && r.txt.includes(m[1]))) refs.push({ hi, txt: m[0] }); }
@@ -362,8 +400,38 @@ function gridToText(text, avisos) {
   if (used) avisos.push('Li uma tabela cumulativa (uma coluna por data) — confira os valores de cada data.');
   return out.join('\n');
 }
+/* ---------- datas do laudo (16/12/2026) ----------
+   A data da linha é a da coleta. Sem ela, vale a data do laudo, nesta ordem: liberação/resultado,
+   recebimento da amostra, emissão/impressão; depois a data escrita na linha do exame ou a única
+   data do texto. Data de pedido, internação, nascimento, validade ou de resultado anterior nunca
+   vira data da linha. A classe de cada data sai do rótulo que vem logo antes dela. */
+const DT_SKIP = /nasc|internac|internad|admiss|admitid|\balta\b|validade|vencim|\bvenc\b|anterior|\bprevi[oa]s?\b|previs|prazo|\bultim[oa]s?\b|cirurgi|operad|operac|\bd?po\b|inicio|desde|a partir|atualiz|revisao|versao|vigen|\blote\b|fabrica|calibr|transfus|retorno|agend|consulta|proxim/;
+const DT_ORD = /pedid|solicit|requisi|cadastr|atendimento|\bentrada\b|prescri/;
+const DT_COL = /colet|colhid/;
+const DT_REC = /receb/;
+const DT_LIB = /libera|validad[oa]s?\b|validac|conferid|conferenc|aprova|assinad|resultado|realizad|realizac|\bexames?\b/;
+const DT_DOC = /laudo|emiss|emitid|impress/;
+const DT_HEAD = /^[ \t]*[-•*#>]*[ \t]*(?:(?:labs?|laboratorio|laboratoriais|laboratorial|exames?|resultados?|hemograma|hmg|bioquimica|coagulograma|rotina|controle|dia|data|dt|de|do|da|dos|em|no|na)\b\.?[ \t]*[:\-–]?[ \t]*)+\(?[ \t]*$/;
+const DT_FORTE = /\b(?:labs?|laborator\w*|exames?|resultados?|hemograma|hmg|bioquimica|coagulograma|rotina|controle|dia|data|dt)\b|^[ \t]*[-•*#>]*[ \t]*em\b/;
+const DT_GEN = /(?:[\s:.\-–(\[\/,]|\b(?:em|de|do|da|dia|as|no|na|hora|horario|e|data|dt)\b\.?)+$/;
+function classeData(w, noInicio) {
+  if (noInicio && w.length <= 80 && DT_HEAD.test(w) && DT_FORTE.test(w) && !(/\b(?:data|dt)\b/.test(w) && /\b(?:resultados?|exames?)\b/.test(w))) return 'hdr';
+  const cls = s => DT_SKIP.test(s) ? 'skip' : DT_ORD.test(s) ? 'ord' : DT_COL.test(s) ? 'col' : DT_REC.test(s) ? 'rec' : DT_LIB.test(s) ? 'lib' : DT_DOC.test(s) ? 'doc' : null;
+  let t = w.slice(-90), gen = false;
+  const g = t.match(DT_GEN);
+  if (g) { gen = /\b(?:data|dt)\b/.test(g[0]); t = t.slice(0, t.length - g[0].length); }
+  if (gen) return 'gen';
+  /* o rótulo mais perto da data manda: 1 palavra, depois 2, depois 3 (número no meio encerra) */
+  const ws = t.split(/\s+/).filter(Boolean), tail = [];
+  let c = null;
+  for (let i = ws.length - 1; i >= 0 && tail.length < 3 && !c; i--) { if (/\d/.test(ws[i])) break; tail.unshift(ws[i]); c = cls(ws[i]) || cls(tail.join(' ')); }
+  if (!c) { const por = w.slice(-120).match(/([a-z]+)[ \t]+(?:eletronicamente[ \t]+|digitalmente[ \t]+)?por[ \t][^\n]*$/); if (por) c = cls(por[1]); }
+  if (!c && DT_SKIP.test(w.slice(-60))) c = 'skip';
+  return c || 'free';
+}
+
 function parseLabs(text, hoje, avisos) {
-  let T = prepLabText(gridToText(text, avisos));
+  let T = prepLabText(gridToText(normDatas(text.replace(/\r\n?/g, '\n').normalize('NFC')), avisos));
   let F = foldA(T);
   const labDate = (d, m, y) => { const o = mkDate(d, m, y, hoje); return o && o.Y >= hoje.getFullYear() - 3 ? o : null; };
   const blank = (a, b) => { const s = ' '.repeat(b - a); T = T.slice(0, a) + s + T.slice(b); F = F.slice(0, a) + s + F.slice(b); };
@@ -374,7 +442,7 @@ function parseLabs(text, hoje, avisos) {
   for (const m of F.matchAll(new RegExp('(?:data\\s+(?:da|de)\\s+coleta|dt\\.?\\s*(?:de\\s+)?coleta|colet(?:ad[oa]s?|a)(?:\\s+em)?)\\s*:?\\s*(\\d{1,2})\\/(\\d{1,2})\\/(\\d{2,4})' + TM, 'g')))
     ev.push({ t: 'label', pos: m.index, end: m.index + m[0].length, date: labDate(m[1], m[2], m[3]), time: m[4] ? `${p2(m[4])}h${m[5]}` : null });
   for (const m of F.matchAll(new RegExp('(?:data\\s+(?:da|de)\\s+libera[cç][aã]o|liberad[oa]s?(?:\\s+em)?|libera[cç][aã]o|data\\s+de\\s+impress[aã]o|impresso\\s+em|emitido\\s+em|assinado\\s+(?:eletronicamente\\s+)?em)\\s*:?\\s*(\\d{1,2})\\/(\\d{1,2})\\/(\\d{2,4})' + TM, 'g')))
-    ev.push({ t: 'lib', pos: m.index, end: m.index + m[0].length, date: labDate(m[1], m[2], m[3]) });
+    { const doc = /^(?:data\s+de\s+impress|impress|emitid)/.test(m[0]); ev.push({ t: 'lib', kind: doc ? 'doc' : 'lib', pos: m.index, end: m.index + m[0].length, date: labDate(m[1], m[2], m[3]), lib: !doc, time: m[4] && !doc ? `${p2(m[4])}h${m[5]}` : null }); }
   // cabeçalhos no início da linha: data solta, "Data:", hoje/ontem
   let off = 0;
   for (const ln of F.split('\n')) {
@@ -388,8 +456,10 @@ function parseLabs(text, hoje, avisos) {
         ev.push({ t: 'hdr', pos: off, end: off + m[0].length, date: { d: d.getDate(), m: d.getMonth() + 1, Y: d.getFullYear() }, time: m[2] ? `${p2(m[2])}h${m[3] || ''}` : null });
       }
     }
-    const sec = ln.match(SECTION);
-    if (sec && !/\d/.test(ln.slice(sec.index, sec.index + sec[0].length + 2))) {
+    const uri = ln.match(URINA_SEC);
+    const sec = uri ? null : ln.match(SECTION);
+    if (uri) ev.push({ t: 'sec', pos: off + uri.index + (uri[0].length - uri[1].length), kind: 'urine' });
+    else if (sec && !/\d/.test(ln.slice(sec.index, sec.index + sec[0].length + 2))) {
       const s = sec[1];
       if (!/gaso/.test(s)) ev.push({ t: 'sec', pos: off + sec.index + (sec[0].length - sec[1].length), kind: /urina|eas|u1|sumario|elementos anormais|sedimento/.test(s) ? 'urine' : 'other' });
     }
@@ -397,8 +467,46 @@ function parseLabs(text, hoje, avisos) {
     if (g) ev.push({ t: 'sec', pos: off + g.index, kind: 'gas', gas: /arterial|art\b|arteri/.test(ln) ? 'arterial' : /venos|ven\b/.test(ln) ? 'venosa' : 'gas', time: g[2] && /^\s*:/.test(ln.slice(g.index + g[0].length)) ? `${p2(g[2])}h${g[3] || ''}` : null });
     off += ln.length + 1;
   }
+  /* 2ª passada: toda data que os padrões acima não pegaram é classificada pelo rótulo que a
+     antecede, para a data do laudo sair sempre que existir */
+  const frees = [], ords = [], gens = [];
+  {
+    const spans = ev.filter(e => e.t !== 'sec').map(e => [e.pos, e.end]);
+    const amanha = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + 1), quatroMeses = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 120);
+    const recente = d => { const t = new Date(d.Y, d.m - 1, d.d); return t <= amanha && t >= quatroMeses; };
+    const DRE = /(^|[^\d\/.,])(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?(?![\d\/]|[.,]\d)/g;
+    let prev = 0, m;
+    while ((m = DRE.exec(F))) {
+      const ini = m.index + m[1].length;
+      let end = m.index + m[0].length;
+      const tm = F.slice(end).match(/^[ \t]*(?:as|-|,)?[ \t]*\(?[ \t]*(\d{1,2})(?:[:h](\d{2})|h)(?::\d{2})?[ \t]*\)?/);
+      const hora = tm && +tm[1] < 24 && (tm[2] == null || +tm[2] < 60) ? `${p2(tm[1])}h${tm[2] || ''}` : null;
+      if (hora) end += tm[0].length;
+      const ls = F.lastIndexOf('\n', ini - 1) + 1, ws = Math.max(ls, prev);
+      prev = end;
+      if (spans.some(([a, b]) => ini >= a && ini < b)) continue;
+      const o = labDate(m[2], m[3], m[4]);
+      if (!o) continue;
+      const temAno = !!m[4];
+      const cls = classeData(F.slice(ws, ini), ws === ls);
+      if (cls === 'col' || cls === 'hdr') {
+        /* sem ano, só com cara de data de exame: seguida de fim de linha, pontuação ou nome de exame, e recente
+           quando o rótulo não é de laboratório ("coletadas 2/2 amostras" e "dia 3/7" do antibiótico não são data) */
+        const dep = F.slice(end), wj = F.slice(ws, ini);
+        const deLab = cls === 'hdr' && /\b(?:labs?|laborator\w*|exames?|resultados?|hemograma|hmg|bioquimica|coagulograma|rotina|data|dt)\b/.test(wj);
+        if (!temAno && !((deLab || recente(o)) && (/^[ \t]*(?:\n|$|[:)\-–—|;,.])/.test(dep) || ALIAS_START.test(dep.replace(/^[ \t(]+/, '')) || /^[ \t]*gaso/.test(dep)))) continue;
+        ev.push({ t: cls === 'col' ? 'label' : 'hdr', pos: ini, end, date: o, time: hora });
+      } else if (!temAno) continue;
+      else if (cls === 'ord') ords.push(o);
+      else if (cls === 'skip' || new Date(o.Y, o.m - 1, o.d) > amanha) continue;
+      else if (cls === 'gen') gens.push({ pos: ini, end, date: o, time: hora });
+      else if (cls === 'free') frees.push({ pos: ini, date: o });
+      else ev.push({ t: 'lib', kind: cls, pos: ini, end, date: o, lib: cls === 'lib', time: cls === 'lib' ? hora : null });
+    }
+  }
   for (const m of F.matchAll(/\n[ \t]*\n/g)) ev.push({ t: 'sec', pos: m.index, kind: 'blank' });
   for (const e of ev) if (e.t !== 'sec') blank(e.pos, e.end);
+  for (const g of gens) blank(g.pos, g.end);
   // exames
   const hits = [];
   let m; ALIAS_RE.lastIndex = 0;
@@ -411,33 +519,51 @@ function parseLabs(text, hoje, avisos) {
     if (UNITLIKE.has(d.a) && /\d\s?$/.test(F.slice(Math.max(0, m.index - 2), m.index))) continue;
     hits.push({ t: 'hit', pos: m.index, end: j, d, name: squash(T.slice(m.index, j)) });
   }
+  for (const g of gens) {
+    const ls = F.lastIndexOf('\n', g.pos - 1) + 1;
+    if (hits.some(h => h.pos >= ls && h.pos < g.pos)) frees.push({ pos: g.pos, date: g.date });
+    /* com data de coleta no laudo, um "Data:" genérico (cabeçalho de página, impressão) não mexe na data */
+    else if (!ev.some(e => e.t === 'label')) ev.push({ t: 'hdr', pos: g.pos, end: g.end, date: g.date, time: g.time });
+  }
   const all = [...ev, ...hits].sort((a, b) => a.pos - b.pos || (a.t === 'hit') - (b.t === 'hit'));
-  const firstLabel = ev.find(e => e.t === 'label'), firstHit = hits[0];
+  const firstLabel = ev.filter(e => e.t === 'label').sort((a, b) => a.pos - b.pos)[0], firstHit = hits[0];
   const footer = !!(firstLabel && firstHit && firstLabel.pos > firstHit.pos);
   const anyLabel = !!firstLabel;
+  /* sem data de coleta vale a data do laudo, nesta ordem: liberação/resultado, recebimento da amostra, emissão/impressão */
+  const fbs = ev.filter(e => e.t === 'lib' && e.date);
+  const tier = ['lib', 'rec', 'doc'].find(k => fbs.some(e => e.kind === k)) || null;
+  const libs = fbs.filter(e => e.kind === tier);
+  const libTime = !anyLabel && tier === 'lib' && new Set(libs.map(e => dK(e.date) + '|' + (e.time || ''))).size === 1 && libs[0].time ? libs[0].time : null;
+  let fbUsed = null;
   const items = [], missing = [];
-  let st = { date: null, time: null, gas: null, urine: false, block: 0 }, ord = 0, pend = [];
+  let st = { date: null, time: null, baseTime: null, gas: null, urine: false, block: 0 }, ord = 0, pend = [];
   const nextStop = (i) => { for (let k = i + 1; k < all.length; k++) { const e = all[k]; if (e.t === 'hit' || e.t === 'hdr' || (e.t === 'sec' && e.kind !== 'blank') || (e.t === 'label' && !footer)) return e.pos; } return F.length; };
   let unconsumed = 0;
   for (let i = 0; i < all.length; i++) {
     const e = all[i];
-    if (e.t === 'hdr') { st = { date: e.date, time: e.time, gas: null, urine: false, block: st.block + 1 }; continue; }
+    if (e.t === 'hdr') { st = { date: e.date, time: e.time, baseTime: e.time, gas: null, urine: false, block: st.block + 1 }; continue; }
     if (e.t === 'label') {
-      if (footer) { for (const it of pend) { it.date = e.date; it.time = e.time; } pend = []; st.date = e.date; st.time = e.time; st.urine = false; st.gas = null; }
-      else { st = { date: e.date, time: e.time, gas: null, urine: false, block: st.block + 1 }; }
+      if (footer) { for (const it of pend) { it.date = e.date; it.time = e.time; } pend = []; st.date = e.date; st.time = st.baseTime = e.time; st.urine = false; st.gas = null; }
+      else { st = { date: e.date, time: e.time, baseTime: e.time, gas: null, urine: false, block: st.block + 1 }; }
       continue;
     }
-    if (e.t === 'lib') { if (!anyLabel && !st.date && e.date) { st.date = e.date; st.libUsed = true; for (const it of items) if (!it.date) it.date = e.date; } continue; }
+    if (e.t === 'lib') {
+      /* data do laudo: vale para os exames que ainda estão sem data (os de antes e, se não houver cabeçalho, os de depois) */
+      if (e.kind === tier && !anyLabel && e.date) {
+        for (const it of items) if (!it.date) { it.date = e.date; it.time = libTime; it.fb = true; }
+        if (!st.date) { st.date = e.date; st.time = st.baseTime = libTime; st.fb = true; }
+      }
+      continue;
+    }
     if (e.t === 'sec') {
-      if (e.kind === 'gas') { st.gas = e.gas; st.urine = false; if (e.time && !st.time) st.time = e.time; }
-      else if (e.kind === 'urine') { st.urine = true; st.gas = null; }
-      else if (e.kind === 'blank') { st.urine = false; st.gas = null; }
-      else { st.urine = false; st.gas = null; }
+      /* gasometria com hora própria (seriada) é outra coleta: usa a hora dela; ao sair dela, volta a hora do cabeçalho */
+      if (e.kind === 'gas') { st.gas = e.gas; st.urine = false; st.time = e.time || st.baseTime; }
+      else { if (st.gas) st.time = st.baseTime; st.gas = null; st.urine = e.kind === 'urine'; }
       continue;
     }
     const d = e.d;
     if (st.urine && !URINE_OK.has(d.a)) st.urine = false;
-    if (st.gas && !GAS_OK.has(d.a)) st.gas = null;
+    if (st.gas && !GAS_OK.has(d.a)) { st.gas = null; st.time = st.baseTime; }
     const end = nextStop(i);
     const seg = F.slice(e.end, end), segO = T.slice(e.end, end);
     let vm = seg.match(/^[\s.:=\-–]*(?:\([^)]*\)\s*)?(?:[.\s]*)(?:resultado\s*\.*\s*:?\s*)?([<>≤≥]=?\s*)?(\d[\d.,]*)/);
@@ -451,7 +577,7 @@ function parseLabs(text, hoje, avisos) {
       const tv = seg.match(TEXTVAL) || (!AMBIG.has(d.a) ? seg.match(/resultado\s*\.*\s*:?\s*(negativ\w*|positiv\w*|nao reagente|reagente|ausentes?|presentes?|tracos|raras?|raros|numeros[ao]s|incontaveis|\+{1,4})/) : null);
       if (tv && (st.urine || d.kind === 'other')) {
         const k = tv.index + tv[0].lastIndexOf(tv[1]);
-        items.push({ date: st.date, time: st.time, block: st.block, ord: ord++, key: d.key, out: d.out, kind: d.kind, name: e.name, raw: segO.substr(k, tv[1].length), text: true, gas: null, urine: st.urine, flagged: false });
+        items.push({ date: st.date, time: st.time, block: st.block, ord: ord++, pos: e.pos, key: d.key, out: d.out, kind: d.kind, name: e.name, raw: segO.substr(k, tv[1].length), text: true, gas: null, urine: st.urine, flagged: false, fb: !!st.fb });
         if (footer) pend.push(items[items.length - 1]);
         continue;
       }
@@ -485,13 +611,37 @@ function parseLabs(text, hoje, avisos) {
       const outAll = refs.every(r => (r.lo != null && v < r.lo) || (r.hi != null && v > r.hi));
       if (outAll) { flagged = true; why = 'fora da referência ' + refs.map(r => r.txt.trim()).join(' / '); }
     }
-    items.push({ date: st.date, time: st.time, block: st.block, ord: ord++, key: d.key, out: d.out, kind: kindNow === 'urine' ? d.kind : d.kind, name: e.name, raw: valRaw, unit, v2, u2, rel, diff, refs, flagged, why, gas: st.gas, urine: st.urine, text: false });
+    items.push({ date: st.date, time: st.time, block: st.block, ord: ord++, pos: e.pos, key: d.key, out: d.out, kind: kindNow === 'urine' ? d.kind : d.kind, name: e.name, raw: valRaw, unit, v2, u2, rel, diff, refs, flagged, why, gas: st.gas, urine: st.urine, text: false, fb: !!st.fb });
     if (footer) pend.push(items[items.length - 1]);
   }
-  if (st.libUsed) avisos.push('Sem data de coleta no laudo: usei a data de liberação — confira.');
+  let semMsg = null;
+  const sem = items.filter(it => !it.date);
+  if (sem.length) {
+    const todosSem = sem.length === items.length;
+    const fimLinha = p => { const k = F.indexOf('\n', p); return k < 0 ? F.length : k; };
+    let porLinha = 0;
+    for (const it of sem) {
+      const fl = fimLinha(it.pos), c = frees.filter(f => f.pos > it.pos && f.pos < fl);
+      if (c.length && new Set(c.map(f => dK(f.date))).size === 1) { it.date = c[0].date; porLinha++; }
+    }
+    if (porLinha) avisos.push('Sem data de coleta no laudo: usei a data escrita na linha de cada exame — confira.');
+    const resto = items.filter(it => !it.date);
+    if (resto.length) {
+      /* só quando nenhum exame tinha data: a única data que aparece no texto (inclusive a de rodapé) */
+      const cand = todosSem ? [...frees.map(f => f.date), ...ev.filter(e => e.t === 'hdr').map(e => e.date)] : [];
+      const dias = [...new Map(cand.map(o => [dK(o), o])).values()].sort((a, b) => dK(a) - dK(b));
+      if (dias.length === 1) { for (const it of resto) it.date = dias[0]; avisos.push(`Sem data de coleta no laudo: usei a data que aparece no texto (${dL(dias[0])}) — confira.`); }
+      else if (dias.length > 1) semMsg = `Há mais de uma data no texto (${dias.map(dL).join(', ')}) e nenhuma marcada como coleta ou liberação: a linha saiu sem data — complete à mão.`;
+      else if (ords.length) semMsg = `O texto só traz data de pedido/entrada (${dL(ords[0])}), que pode não ser a da coleta: a linha saiu sem data — complete à mão.`;
+    }
+  }
+  if (items.some(it => it.fb)) fbUsed = tier;
+  if (fbUsed === 'lib') avisos.push(libTime ? 'Sem data de coleta no laudo: usei a data e o horário de liberação do resultado — confira.' : 'Sem data de coleta no laudo: usei a data de liberação do resultado — confira.');
+  else if (fbUsed === 'rec') avisos.push('Sem data de coleta no laudo: usei a data de recebimento da amostra — confira.');
+  else if (fbUsed === 'doc') avisos.push('Sem data de coleta nem de liberação no laudo: usei a data de emissão do laudo — confira.');
   for (const ms of missing) if (!items.some(it => it.key === ms.key && (!ms.date || !it.date || dK(it.date) === dK(ms.date)))) avisos.push(`Necessita esclarecimento: ${ms.out}${ms.date ? ' de ' + dL(ms.date) : ''} (valor não identificado)`);
   if (unconsumed > 0) avisos.push(`Há ${unconsumed} resultado(s) no laudo que o modo local não reconheceu — confira no laudo ou use a IA.`);
-  return assembleLabs(items, avisos);
+  return assembleLabs(items, avisos, semMsg);
 }
 
 function niceName(n) {
@@ -500,14 +650,19 @@ function niceName(n) {
   if (n.length > 3 && n === n.toUpperCase()) return cap1(n.toLowerCase());
   return n === n.toLowerCase() ? cap1(n) : n;
 }
+const MILHAR = /x\s*10|10³|10\s*\^|mil\b|k\s*\//i;
 function fmtThousands(it) {
-  if ((it.key === 'Plaq' || it.key === 'Leuco') && /x\s*10|10³|10\s*\^|mil\b|k\s*\//i.test(it.unit)) {
-    const n = num(it.raw);
-    if (n != null) return thou(n * 1000);
-  }
+  if (it.key !== 'Plaq' && it.key !== 'Leuco') return it.raw;
+  const n = num(it.raw);
+  if (n == null) return it.raw;
+  const sinal = (it.raw.match(/^[<>≤≥]=?/) || [''])[0];
+  if (MILHAR.test(it.unit)) return sinal + thou(n * 1000);
+  /* regra 3: "Plaq 100.000, nunca Plaq 100". Sem unidade e pequeno demais para contagem
+     absoluta = notação em milhares, escrita por extenso (com aviso fora da nota). */
+  if (!it.unit && !sinal && n > 0 && n < (it.key === 'Plaq' ? 2000 : 100)) return thou(n * 1000);
   return it.raw;
 }
-function assembleLabs(items, avisos) {
+function assembleLabs(items, avisos, semMsg) {
   const conf = [];
   const groups = new Map();
   const gkey = it => (it.date ? dK(it.date) : 0) + '|' + (it.time || '') + '|' + (it.date ? '' : 'nd');
@@ -571,7 +726,8 @@ function assembleLabs(items, avisos) {
       if (k === 'Leuco') parts.push(B('Leuco', it, nl != null ? ` (N/L:${nl})` : ''));
       else if (k === 'TTPa') parts.push(B('TTPa', it, it.rel ? ` (R ${it.rel})` : ''));
       else parts.push(B(it.out, it));
-      if (k === 'Plaq' && !/x\s*10|10³|10\s*\^|mil\b|k\s*\//i.test(it.unit) && num(it.raw) != null && num(it.raw) < 2000) avisos.push(`Plaq ${it.raw}${inst.date ? ' de ' + dL(inst.date) : ''}: número sem unidade de milhar — confira se é ${thou(num(it.raw) * 1000)}`);
+      if ((k === 'Plaq' || k === 'Leuco') && !it.unit && fmtThousands(it) !== it.raw) avisos.push(`${it.out} ${it.raw}${inst.date ? ' de ' + dL(inst.date) : ''} veio sem unidade: registrei ${fmtThousands(it)} (notação em milhares) — confira.`);
+      else if (k === 'Plaq' && it.unit && !MILHAR.test(it.unit) && num(it.raw) != null && num(it.raw) < 2000) avisos.push(`Plaq ${it.raw}${inst.date ? ' de ' + dL(inst.date) : ''}: número pequeno para plaquetas com essa unidade — confira no laudo.`);
     }
     const hasGas = ['PH', 'PCO2', 'PO2', 'HCO3'].some(k => fields[k]);
     if (hasGas) {
@@ -581,7 +737,7 @@ function assembleLabs(items, avisos) {
     } else if (fields.Lact) extra.push({ it: fields.Lact });
     if (parts.length) {
       const head = inst.date ? `- ${dL(inst.date)}${inst.time ? ` (${inst.time})` : ''}: ` : '- ';
-      if (!inst.date) avisos.push('Data da coleta não identificada: a linha saiu sem data — complete à mão.');
+      if (!inst.date) avisos.push(semMsg || 'Sem data nenhuma no texto: a linha saiu sem data — escreva a data antes dos valores (ex.: "hoje", "ontem" ou "16/12") ou complete à mão.');
       lines.push(head + parts.join(' | '));
       if (inst.date) datesOut.add(dL(inst.date));
     }
@@ -599,7 +755,7 @@ function assembleLabs(items, avisos) {
       const s = `${nm} ${it.raw}`;
       txts.push(it.flagged ? `**${s}**` : s);
     }
-    if (ur.length) txts.push('Urina 1: ' + ur.map(x => { const s = `${niceName(x.it.name)} ${x.it.raw}`; return x.it.flagged ? `**${s}**` : s; }).join(', '));
+    if (ur.length) txts.push('Urina 1: ' + joinE(ur.map(x => { const s = `${niceName(x.it.name)} ${x.it.raw}`; return x.it.flagged ? `**${s}**` : s; })));
     if (txts.length) groupsE.push({ date: e.date, time: e.time, txt: joinE(txts) });
   }
   if (groupsE.length) {
@@ -794,6 +950,79 @@ function split(text, tipo) {
   return blocks;
 }
 
+/* regra 4: laudos de mais de um paciente -> um bloco por paciente, encabeçado pela
+   identificação que veio no texto (leito, box, nome). Um paciente só: sem cabeçalho. */
+const PAC_KW = /^[ \t]*(?:[-•*#>]+[ \t]*)?((?:(?:uti|semi|enfermaria|enf|ps)[ \t]*\d*[ \t]*[-–\/,]?[ \t]*)?(?:leito|lt|box|bx|quarto|qto)\.?[ \t]*:?[ \t]*(?:n[º°o]\.?[ \t]*)?(\d{1,4}[a-zA-Z]?))(?![\d\/,.])/i;
+const PAC_INI = /^([ \t]*(?:[-–—\/][ \t]*|\([ \t]*)(?:[A-ZÀ-Ü]\.?[ \t]?){1,4}\)?)(?=[ \t]*(?:[:\-–—]|$))/;
+const PAC_NOME = /^[ \t]*(?:paciente|pac\.|nome(?:[ \t]+do[ \t]+paciente)?)[ \t]*:[ \t]*(.+?)(?:[ \t]{2,}|\t|$)/i;
+function marcaPaciente(ln) {
+  let m = ln.match(PAC_KW);
+  if (m) {
+    let label = m[1], rest = ln.slice(m[0].length);
+    const ini = rest.match(PAC_INI);
+    if (ini) { label += ini[1]; rest = rest.slice(ini[0].length); }
+    rest = rest.replace(/^[ \t]*[:\-–—][ \t]*/, '');
+    return { tipo: 'L', key: 'L' + m[2].replace(/^0+(?=\d)/, '').toLowerCase(), label: squash(label), rest };
+  }
+  m = ln.match(PAC_NOME);
+  if (m && /\p{L}{2}/u.test(m[1])) return { tipo: 'N', key: 'N' + foldA(squash(m[1])), label: squash(m[1]), rest: '' };
+  return null;
+}
+function temValor(ln) {
+  const F = foldA(ln);
+  let m; ALIAS_RE.lastIndex = 0;
+  while ((m = ALIAS_RE.exec(F))) if (/^[\s.:=\-–]*(?:\([^)]*\)\s*)?[<>≤≥]?\s*\d/.test(F.slice(m.index + m[1].length, m.index + m[1].length + 40))) { ALIAS_RE.lastIndex = 0; return true; }
+  ALIAS_RE.lastIndex = 0;
+  return false;
+}
+const temData = t => /(?:^|\n)[ \t]*[-•*]?[ \t]*(?:data[ \t]*:?[ \t]*)?\(?[ \t]*\d{1,2}\/\d{1,2}|colet|liberad|libera[cç][aã]o|(?:^|\n)[ \t]*[-•*]?[ \t]*(?:labs?[ \t]+(?:de[ \t]+)?)?(?:hoje|ontem)\b/.test(foldA(normDatas(t)));
+function splitPacientes(text) {
+  const L = text.replace(/\r\n?/g, '\n').split('\n');
+  const marks = [];
+  L.forEach((ln, i) => { const p = marcaPaciente(ln); if (p) marks.push(Object.assign({ i }, p)); });
+  if (marks.length < 2) return null;
+  /* linhas de identificação vizinhas (sem exame entre elas: "Quarto 412" + "Leito 2",
+     "Paciente: X" + "Leito: 12") são do mesmo paciente */
+  const grupos = [];
+  for (const mk of marks) {
+    const g = grupos[grupos.length - 1], ult = g && g.marks[g.marks.length - 1];
+    if (g && !temValor(ult.rest) && !L.slice(ult.i + 1, mk.i).some(temValor)) g.marks.push(mk);
+    else grupos.push({ marks: [mk] });
+  }
+  /* mesmo nome ou mesmo leito em grupos diferentes = mesmo paciente (laudo repetido) */
+  const pai = grupos.map((_, k) => k);
+  const acha = k => pai[k] === k ? k : (pai[k] = acha(pai[k]));
+  const dono = new Map();
+  grupos.forEach((g, k) => { for (const mk of g.marks) { if (dono.has(mk.key)) pai[acha(k)] = acha(dono.get(mk.key)); else dono.set(mk.key, k); } });
+  const comp = grupos.map((_, k) => acha(k));
+  if (new Set(comp).size < 2) return null;
+  /* o cabeçalho do laudo seguinte (data de coleta) pode vir antes da identificação: o corte
+     sobe pelas linhas sem exame, mas não leva a única data do paciente anterior (rodapé) */
+  const ini = grupos.map((g, k) => {
+    const i0 = g.marks[0].i;
+    if (k === 0) return i0;
+    const lim = grupos[k - 1].marks[grupos[k - 1].marks.length - 1].i;
+    let a = i0;
+    while (a - 1 > lim && !temValor(L[a - 1]) && !(temData(L[a - 1]) && !temData(L.slice(lim, a - 1).join('\n')))) a--;
+    return a;
+  });
+  const marcaEm = new Map();
+  for (const g of grupos) for (const mk of g.marks) marcaEm.set(mk.i, mk);
+  const pre = L.slice(0, ini[0]).join('\n');
+  const blocos = [];
+  grupos.forEach((g, k) => {
+    const fim = k + 1 < grupos.length ? ini[k + 1] : L.length;
+    const corpo = L.slice(ini[k], fim).map((ln, n) => { const mk = marcaEm.get(ini[k] + n); return mk ? mk.rest : ln; }).join('\n');
+    const lt = g.marks.filter(x => x.tipo === 'L').map(x => x.label), label = lt.length ? lt.join(' · ') : g.marks[0].label;
+    const b = blocos.find(x => x.comp === comp[k]);
+    if (b) b.text += '\n\n' + corpo; else blocos.push({ comp: comp[k], label, text: corpo });
+  });
+  return { pre, preTemValor: pre.split('\n').some(temValor), blocos };
+}
+function labLinhas(lab) { return lab.lines.join('\n') + (lab.frase ? '\n\n' + lab.frase : ''); }
+const ESC = /^Necessita esclarecimento/;
+const escTxt = av => { const e = av.filter(a => ESC.test(a)); return e.length ? 'Necessita esclarecimento: ' + e.map(a => a.replace(/^Necessita esclarecimento:\s*/, '')).join('; ') + '.' : ''; };
+
 function process(text, opts) {
   opts = opts || {};
   const hoje = opts.hoje instanceof Date ? opts.hoje : new Date();
@@ -803,11 +1032,33 @@ function process(text, opts) {
   const labTxt = blocks.filter(b => b.type === 'lab').map(b => b.lines.join('\n')).join('\n');
   const outs = [], ultra = [];
   let conf = [];
-  if (labTxt.trim()) {
+  const pac = labTxt.trim() ? splitPacientes(labTxt) : null;
+  if (labTxt.trim() && !pac) {
     const lab = parseLabs(labTxt, hoje, avisos);
     conf = lab.conf;
-    const lt = lab.lines.join('\n') + (lab.frase ? '\n\n' + lab.frase : '');
+    const lt = labLinhas(lab);
     if (lt.trim()) outs.push(lt);
+  } else if (pac) {
+    const partes = [];
+    const herda = !pac.preTemValor && (temData(pac.pre) || /\d{1,2}\/\d{1,2}/.test(normDatas(pac.pre)));
+    const semDataPropria = t => { const r = parseLabs(t, hoje, []); return !r.lines.length || r.lines.some(l => !/^- \d{2}\/\d{2}\/\d{4}/.test(l)); };
+    if (pac.preTemValor) {
+      const av = [], lab = parseLabs(pac.pre, hoje, av);
+      const t = [labLinhas(lab), escTxt(av)].filter(x => x.trim()).join('\n\n');
+      if (t.trim()) { partes.push(t); avisos.push('Há exames antes da primeira identificação de paciente: saíram sem cabeçalho, no topo — confira de quem são.'); }
+      for (const a of av) if (!ESC.test(a)) avisos.push(a);
+      conf = conf.concat(lab.conf);
+    }
+    for (const [k, b] of pac.blocos.entries()) {
+      /* data só no topo (ex.: "13/12" e depois os leitos): vale para quem não tem data própria */
+      const usaTopo = (herda || (k === 0 && !pac.preTemValor)) && semDataPropria(b.text);
+      const av = [], lab = parseLabs((usaTopo ? pac.pre + '\n' : '') + b.text, hoje, av);
+      partes.push([b.label, [labLinhas(lab), escTxt(av)].filter(x => x.trim()).join('\n\n')].join('\n'));
+      for (const a of av) if (!ESC.test(a)) avisos.push(b.label + ': ' + a);
+      conf = conf.concat(lab.conf.map(x => Object.assign({}, x, { data: b.label + ' · ' + x.data })));
+    }
+    outs.push(partes.join('\n\n'));
+    avisos.push('Mais de um paciente no texto: um bloco por paciente (' + pac.blocos.map(b => b.label).join(', ') + ') — cole cada bloco na nota do paciente certo.');
   }
   for (const b of blocks) {
     if (b.type === 'cult') { const r = parseCulture(b.lines, hoje, avisos); if (r.text) { outs.push(r.text); ultra.push(r.ultra); } }
@@ -834,7 +1085,7 @@ const tipo = $('tipo'), det = $('det'), pl = $('pl'), seg = $('seg'), iaBtn = $(
 const iarow = $('iarow'), prev = $('prev'), hint = $('hint'), foot = $('foot'), ptitle = $('ptitle');
 const drop = $('drop'), fileIn = $('file'), filesUl = $('files'), dropHint = $('dropHint'), sampleP = $('sample') || { hidden: true };
 const confBox = $('confBox'), confSum = $('confSum'), confBody = $('confBody');
-const AI_URL = 'https://claude.ai/artifact/82zeLxzHifxS4KpTxLUyQZ', GH_URL = '', HUB_URL = '../ferramentas/', BUILD = '20261213-2220';
+const AI_URL = 'https://claude.ai/artifact/82zeLxzHifxS4KpTxLUyQZ', GH_URL = '', HUB_URL = '../ferramentas/', BUILD = '20261216-2238';
 if (HUB_URL && !/__HUB/.test(HUB_URL) && !document.documentElement.classList.contains('embed')) $('hubLink').hidden = false;
 const iaLink = $('iaLink'), ghRow = $('ghRow'), ghLink = $('ghLink');
 let SKILL = null;
@@ -1074,7 +1325,8 @@ function buildPrompt(text, nImg) {
     '<<<FIM>>>',
     '- Laboratório: marque o negrito dos alterados com **…** em volta do nome e do valor, como manda a skill (ex.: **K 3,4**); a página converte em negrito. Fora isso, nenhum ** nem outro markdown, e nada de bloco de código.',
     '- Culturas e AP: texto puro, sem negrito nem marcadores, um bloco por exame, separados por uma linha em branco; cada bloco termina com a linha "Versão ultrarresumida:" seguida da linha resumida.',
-    '- Nada de [a confirmar] nem outro marcador dentro da SAIDA (isto prevalece sobre as skills): sem data, a linha ou o título sai sem a data; sem material ou peça, o título sai sem esse dado; e cada falta vai para os AVISOS.',
+    '- Data da linha do laboratório: a da coleta. Sem data de coleta, use a data do laudo (liberação ou resultado; na falta, recebimento da amostra; na falta, emissão ou impressão) e diga nos AVISOS qual data usou. Data de pedido, internação, nascimento ou de resultado anterior nunca vira data da linha.',
+    '- Nada de [a confirmar] nem outro marcador dentro da SAIDA (isto prevalece sobre as skills): só quando não houver data nenhuma no laudo a linha ou o título sai sem a data; sem material ou peça, o título sai sem esse dado; e cada falta vai para os AVISOS.',
     '- Valor ilegível ou cortado não entra; vai na nota "Necessita esclarecimento: …" depois das linhas, como manda a skill (essa nota fica na SAIDA).',
     '- Para cada relação N/L, use a ferramenta calcular_nl (devolve o inteiro, com ,5 arredondado para cima).',
     '- Sem interpretação clínica, diagnóstico ou comentário.',

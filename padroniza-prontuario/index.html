@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Padroniza prontuário</title>
-<meta name="claude:search" content="Ferramenta para padronizar prontuários de Cirurgia Geral: cola-se o texto desorganizado e sai a nota no padrão do serviço, com títulos em negrito, pronta para copiar. Duas colunas: rascunho numa faixa verde-clara à esquerda e a folha de prévia à direita, com a lista de pontos a confirmar abaixo. Também chamada de formatador de evolução, organizador de nota ou padronizador de prontuário.">
+<meta name="claude:search" content="Ferramenta para padronizar prontuários de Cirurgia Geral: cola-se o texto desorganizado e sai a nota no padrão do serviço, com títulos em negrito, pronta para copiar. A aba Tomografias recebe o laudo da TC e mostra o que ele cita, nega e não menciona, mais o bloco de exames de imagem. Duas colunas: rascunho numa faixa verde-clara à esquerda e a folha de prévia à direita, com a lista de pontos a confirmar abaixo. Também chamada de formatador de evolução, organizador de nota ou padronizador de prontuário.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Ubuntu:wght@400;500;700&display=swap" rel="stylesheet">
@@ -56,7 +56,7 @@ mark.inv{background:#ffe1e1;color:#8b0000;border-bottom:2px solid #c62828;paddin
 <style>
 .main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);column-gap:24px;height:min(78svh,860px);min-height:580px}
 .inp{background:var(--field);color:var(--fink);border-radius:14px;padding:16px 16px 14px;display:flex;flex-direction:column;gap:8px}
-.tabs{display:flex;gap:2px;border-bottom:1px solid var(--rule);margin:-4px 0 2px}
+.tabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--rule);margin:-4px 0 2px}
 .tabs button{min-height:42px;border:0;border-bottom:3px solid transparent;border-radius:8px 8px 0 0;background:transparent;color:var(--fink);padding:0 12px;font-weight:500}
 .tabs button[aria-selected=true]{border-bottom-color:var(--btn)}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--warn);margin-left:7px;vertical-align:1px}
@@ -70,6 +70,16 @@ mark.inv{background:#ffe1e1;color:#8b0000;border-bottom:2px solid #c62828;paddin
 .inrow select{background:var(--sheet);color:var(--ink);border:1px solid var(--rule);padding:0 12px;font-weight:500}
 #det{font-size:13px;color:var(--fink);opacity:.85}
 .sample{margin:0;font-size:13px;opacity:.8}
+textarea.mini{flex:none;height:62px}
+#tc{min-height:110px}
+#pan-tc{overflow-y:auto;overflow-x:hidden}
+.tcimg{display:flex;flex-direction:column;gap:6px}
+.tcimg[hidden]{display:none}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px}
+.thumbs:empty{display:none}
+.thumb{position:relative;width:92px;height:92px;border:1px solid var(--rule);border-radius:8px;overflow:hidden;background:#000}
+.thumb canvas{width:100%;height:100%;display:block}
+.thumb button{position:absolute;top:3px;right:3px;min-height:0;width:32px;height:32px;border-radius:50%;border:0;background:rgba(0,0,0,.75);color:#fff;font-size:18px;line-height:1;padding:0}
 textarea{flex:1;width:100%;resize:none;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink);background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:12px}
 .acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .pri{background:var(--btn);color:var(--btnink);border:0;padding:0 18px}
@@ -86,14 +96,20 @@ button:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:700px){
 .main{grid-template-columns:minmax(0,1fr);height:auto;min-height:0;row-gap:16px}
 textarea{flex:none;height:40svh;font-size:16px}
+#tc{height:32svh}
 .pan{flex:none}
+}
+@media(max-width:480px){
+.tabs button{padding:0 9px;font-size:14px}
+.tabs .lg{display:none}
 }
 </style>
 <div class="main">
 <section class="inp" aria-label="Entrada">
 <div class="tabs" role="tablist" aria-label="Entrada">
 <button type="button" role="tab" id="tab-base" aria-selected="true" aria-controls="pan-base">Prontuário</button>
-<button type="button" role="tab" id="tab-dia" aria-selected="false" aria-controls="pan-dia" tabindex="-1">Evolução do dia<span id="diaDot" class="dot" hidden></span></button>
+<button type="button" role="tab" id="tab-dia" aria-selected="false" aria-controls="pan-dia" tabindex="-1" aria-label="Evolução do dia">Evolução<span class="lg"> do dia</span><span id="diaDot" class="dot" hidden></span></button>
+<button type="button" role="tab" id="tab-tc" aria-selected="false" aria-controls="pan-tc" tabindex="-1">Tomografias<span id="tcDot" class="dot" hidden></span></button>
 </div>
 <div id="pan-base" class="pan" role="tabpanel" aria-labelledby="tab-base">
 <div class="inrow">
@@ -125,6 +141,17 @@ textarea{flex:none;height:40svh;font-size:16px}
 </div>
 <p class="sample" id="diaHelp">Escreva solto o que mudou hoje: queixas, dieta, flatos, diurese, deambulação, exame, dreno, controles, labs e a conduta. O que não mudar fica da evolução anterior e aparece nos pontos a confirmar.</p>
 <textarea id="dia" spellcheck="false" autocomplete="off" autocapitalize="sentences" aria-label="Evolução do dia" aria-describedby="diaHelp"></textarea>
+</div>
+<div id="pan-tc" class="pan" role="tabpanel" aria-labelledby="tab-tc" hidden>
+<p class="sample" id="tcHelp">Cole o laudo da tomografia (um ou vários). A clínica vem do que estiver na aba Prontuário; sem ele, escreva em uma linha na caixa de baixo.</p>
+<textarea id="tc" spellcheck="false" autocomplete="off" autocapitalize="sentences" aria-label="Laudo da tomografia" aria-describedby="tcHelp"></textarea>
+<textarea id="tcClin" class="mini" rows="2" spellcheck="false" autocomplete="off" autocapitalize="sentences" aria-label="Clínica em uma linha (opcional)" placeholder="Clínica em uma linha (opcional): cirurgia e data, febre, FC, leucócitos, dreno, a dúvida"></textarea>
+<div class="tcimg" id="tcImgRow" hidden>
+<div class="inrow"><button type="button" class="sec" id="tcAdd">Anexar imagens da TC</button><label class="chk"><input type="checkbox" id="tcTarja" checked> Tarja nos cantos de cima</label></div>
+<input type="file" id="tcFile" accept="image/*" multiple hidden>
+<div class="thumbs" id="tcThumbs"></div>
+<p class="sample" id="tcImgHelp">Print ou foto dos cortes (ou do laudo em papel). A miniatura mostra o que será enviado: confira se nome e RH não aparecem.</p>
+</div>
 </div>
 <div class="acts">
 <div id="iarow" hidden>
@@ -172,6 +199,7 @@ textarea{flex:none;height:40svh;font-size:16px}
 <strong id="ptitle">Nota padronizada</strong>
 <div class="seg" id="seg" hidden><button type="button" data-v="local" aria-pressed="true">Local</button><button type="button" data-v="ia" aria-pressed="false">IA</button></div>
 <div class="seg" id="vseg" hidden><button type="button" data-w="full" aria-pressed="true">Nota inteira</button><button type="button" data-w="evol" aria-pressed="false">Evolução + conduta</button></div>
+<div class="seg" id="tseg" hidden><button type="button" data-t="at" aria-pressed="true">Atenção</button><button type="button" data-t="pr" aria-pressed="false">Prontuário</button></div>
 <span id="cnt"></span>
 <div class="copy">
 <button id="cb" class="pri" type="button">Copiar com negrito</button>
@@ -182,7 +210,7 @@ textarea{flex:none;height:40svh;font-size:16px}
 <div id="out"></div>
 </section>
 <section class="pontos" id="pontos" aria-label="Pontos a confirmar">
-<h2>Pontos a confirmar (fora do prontuário)</h2>
+<h2 id="ph2">Pontos a confirmar (fora do prontuário)</h2>
 <ul id="pl"></ul>
 </section>
 </div>
@@ -2994,7 +3022,426 @@ function evolOnly(note) {
   return note.split(/\n{3,}/).filter(b => /^# (EVOLUÇÃO|CONTROLES|FAST HUG|CONDUTA|REAVALIAÇÃO|RECONVOCAÇÃO)/.test(b.trim())).join('\n\n\n');
 }
 
-const PPC = { standardize, update, evolOnly, _t: { fragmentize, mergeExam, foldA, fixDates, labRows, conj1sg, convertVerb, cdTitle, parse } };
+/*<tc-motor>*/
+/* ================= tomografias (aba Tomografias) =================
+   Organiza laudo(s) de imagem sem interpretar: o que o laudo afirma, o que nega e o que não menciona
+   para o cenário clínico. Toda frase mostrada é literal do laudo colado; a correlação com a clínica
+   e a leitura de imagem ficam para a versão com IA (skill tomografias-cg).
+   PPC.tc(laudo, {clinica, resumo, hoje}) -> {atencao, pront, pontos, exames, cenarios, vazio} */
+const TC_MODRE = /^(?:(?:EXAME|PROCEDIMENTO|ESTUDO)\s*:\s*)?(TC|TCAR|ANGIO-?TC|ANGIOTOMOGRAFIA|TOMOGRAFIA|URO-?TC|UROTOMOGRAFIA|ENTERO-?TC|ENTEROTOMOGRAFIA|USG|US|ULTRASSOM|ULTRASSONOGRAFIA|ULTRA-SONOGRAFIA|ECOGRAFIA|DOPPLER|RX|RAIO[- ]?X|RADIOGRAFIA|RNM|RMN|RM|RESSONANCIA|ANGIO-?RM|COLANGIO-?RM|COLANGIORRESSONANCIA|ENTERO-?RM|PET-?CT|PET)(?![A-Z0-9])/;
+const TC_META = /^(?:PACIENTE|NOME(?: SOCIAL| D[AO] PACIENTE| DA MAE)?|MAE|PRONTUARIO|REGISTRO(?: HOSPITALAR)?|RH|RG|CPF|CNS|CARTAO SUS|ATENDIMENTO|N[º°O.]*\s?(?:D[OE]\s)?(?:ATENDIMENTO|PEDIDO|EXAME|ACESSO|REGISTRO|PRONTUARIO)|ACCESSION(?: NUMBER)?|ID D[OE] PACIENTE|DATA DE NASCIMENTO|NASCIMENTO|NASC\.?|DN|D\.N\.|IDADE|SEXO|GENERO|CONVENIO|PLANO|MEDIC[OA] SOLICITANTE|SOLICITANTE|SOLICITADO POR|MEDIC[OA](?: RADIOLOGISTA| RESPONSAVEL| EXECUTOR)?|RADIOLOGISTA|LAUDAD[OA] POR|REVISAD[OA] POR|LIBERAD[OA] POR|RESPONSAVEL(?: TECNICO)?|RESIDENTE|UNIDADE|SETOR|LEITO|PROCEDENCIA|ORIGEM|CLINICA (?:DE ORIGEM|SOLICITANTE)|ENDERECO|TELEFONE|FONE|CELULAR|E-?MAIL)\s*[:\-–]/;
+const TC_RODAPE = /^(?:ESTE (?:LAUDO|EXAME|DOCUMENTO)|LAUDO (?:ASSINADO|LIBERADO|EMITIDO|VALIDADO|CONFERIDO|DIGITADO)|DOCUMENTO ASSINADO|ASSINATURA|IMPRESSO (?:EM|POR)|EMITIDO (?:EM|POR)|LIBERADO (?:EM|POR)|VALIDADO (?:EM|POR)|DIGITADO POR|HOSPITAL |DEPARTAMENTO |SERVICO DE |SETOR DE |CENTRO DE DIAGNOSTICO|DIAGNOSTICO POR IMAGEM)/;
+const TC_DT_SKIP = /(?:NASCIMENTO|NASC\.?|DN|D\.N\.|VALIDADE|PEDIDO|SOLICITACAO|SOLICITADO EM|ADMISSAO|INTERNACAO|ENTRADA|CIRURGIA)\s*[:\-–]?\s*$/;
+const TC_DT_EXAME = /(?:DATA\s+D[OA]\s+(?:EXAME|ESTUDO|REALIZACAO|PROCEDIMENTO)|DATA\s+DE\s+REALIZACAO|REALIZAD[OA]\s+(?:EM|NO DIA)|EXECUTAD[OA]\s+EM|DATA\/HORA(?:\s+D[OA]\s+EXAME)?|DT\.?\s*(?:D[OA]\s+)?(?:EXAME|REALIZACAO))\s*[:\-–]?\s*$/;
+const TC_DT_LAUDO = /(?:DATA\s+D[OA]\s+(?:LAUDO|LIBERACAO|RESULTADO|EMISSAO|IMPRESSAO|ASSINATURA)|LAUDAD[OA]\s+EM|LIBERAD[OA]\s+EM|EMITID[OA]\s+EM|ASSINAD[OA]\s+EM|IMPRESS[OA]\s+EM|DT\.?\s*(?:D[OA]\s+)?(?:LAUDO|LIBERACAO))\s*[:\-–]?\s*$/;
+const TC_DT_GEN = /(?:^|[\s|;,(])DATA\s*[:\-–]?\s*$/;
+const TC_SEC = [
+  ['IND', /^(?:INDICAC(?:AO|OES)(?: CLINICAS?)?|INFORMAC(?:AO|OES) CLINICAS?|DADOS? CLINICOS?|HISTORIA(?: CLINICA)?|HISTORICO|MOTIVO(?: DO EXAME)?|RESUMO CLINICO|QUADRO CLINICO|HIPOTESE DIAGNOSTICA|JUSTIFICATIVA)\s*(?:[:\-–]\s*|$)/],
+  ['TEC', /^(?:TECNICA(?: D[EO] EXAME| UTILIZADA)?|METODO|METODOLOGIA|PROTOCOLO(?: D[EO] EXAME)?)\s*(?:[:\-–]\s*|$)/],
+  ['COMP', /^(?:COMPARAC(?:AO|OES)|ESTUDO COMPARATIVO|EXAMES? ANTERIOR(?:ES)?|EXAMES? COMPARATIVOS?)\s*(?:[:\-–]\s*|$)/],
+  ['ANA', /^(?:ANALISE|RELATORIO|DESCRICAO|ACHADOS|LAUDO|RESULTADO|INTERPRETACAO|ASPECTOS OBSERVADOS|OS SEGUINTES ASPECTOS FORAM OBSERVADOS)\s*(?:[:\-–]\s*|$)/],
+  ['IMP', /^(?:IMPRESS(?:AO|OES)(?: DIAGNOSTICAS?| RADIOLOGICAS?| D[AO] (?:EQUIPE|CIRURGIA GERAL|CIRURGIA|CG))?|CONCLUS(?:AO|OES)|OPINIAO|SINTESE|COMENTARIOS?)\s*(?:[:\-–]\s*|$)/],
+  ['OBS', /^(?:OBS\.?|OBSERVAC(?:AO|OES)|NOTAS?|RECOMENDAC(?:AO|OES)|SUGESTAO|SUGESTOES)\s*(?:[:\-–]\s*|$)/],
+];
+/* achados: [id, rótulo, nível (1 = pode mudar conduta agora, 2 = pesa, 3 = contexto), regex sobre o texto sem acento e minúsculo, literal?]
+   quando o regex tem grupo de captura, a negação é medida a partir dele (o gatilho), não do início do trecho */
+const TCF = [
+  ['pneumoperit', 'Pneumoperitônio / gás extraluminal', 1, /pneumoperitoni|retropneumoperitoni|pneumorretroperitoni|pneumoretroperitoni|\b(?:gas|ar)\s+(?:livre|extraluminal|extra-luminal|ectopico|fora\s+d[ae]s?\s+alcas?)|bolhas?\s+(?:gasosas?\s+|de\s+gas\s+|de\s+ar\s+|aereas?\s+)?(?:livres?|extraluminai?s|extraluminal|extra-luminai?s?|pericolic\w+|periapendicular\w*|adjacentes?)|gas\s+(?:pericolic\w+|periapendicular|a\s+distancia)|focos?\s+(?:gasosos?|de\s+gas)\s+(?:livres?|extraluminai?s|extraluminal|pericolic\w+|adjacentes?)/],
+  ['pneumatose', 'Pneumatose intestinal', 1, /pneumatose/],
+  ['gasporta', 'Gás portomesentérico', 1, /aeroportia|pneumoporta|\b(?:gas|ar)\s+(?:no|em|na)\s+(?:sistema\s+)?(?:porta|portal|veia\s+porta|veias?\s+mesenteric\w+|ramos\s+portais)|gas\s+(?:portal|portomesenteric\w+|porto-mesenteric\w+|venoso\s+portal)/],
+  ['sangativo', 'Sangramento ativo', 1, /sangramento\s+ativo|extravasamento\s+ativo|hemorragia\s+ativa|blush|extravasamento\s+(?:arterial|vascular)/],
+  ['extrav', 'Extravasamento de contraste', 1, /extravasamento\s+(?:d[oe]\s+)?(?:meio\s+de\s+)?(?:contraste|produto\s+de\s+contraste|material\s+de\s+contraste)|contraste\s+(?:oral\s+|retal\s+|enteral\s+)?(?:extraluminal|fora\s+d[ae]\s+luz)|escape\s+(?:d[oe]\s+)?(?:meio\s+de\s+)?contraste/],
+  ['isquemia', 'Isquemia / sofrimento de alça', 1, /isquemi|sofrimento\s+(?:de\s+alcas?|vascular|intestinal|isquemico)|(?:hiporrealce|hipocaptacao|hipoperfusao)\s+(?:parietal|d[ae]s?\s+(?:parede|alca)s?)|(?:ausencia|reducao|diminuicao|falha)\s+d[eo]\s+realce\s+(?:parietal|d[ae]s?\s+(?:parede|alca)s?)|realce\s+parietal\s+(?:reduzido|diminuido|ausente)|sem\s+realce\s+parietal|necrose\s+(?:de\s+alcas?|intestinal|transmural|colica)/],
+  ['alcafechada', 'Alça fechada / volvo', 1, /alca\s+fechada|closed[- ]?loop|volvo|volvul|torcao\s+(?:d[oe]\s+)?(?:mesenteri\w*|alca|intestin\w*|colon|ceco|sigmoide)|redemoinho|whirl|turbilhao/],
+  ['intussus', 'Intussuscepção', 1, /intussuscep|invaginacao/],
+  ['perfuracao', 'Perfuração / descontinuidade da parede', 1, /perfura(?:cao|coes|d[oa]s?|tiv[oa]s?)|descontinuidade\s+(?:d[ae]\s+parede|parietal|focal)|defeito\s+(?:d[ae]\s+parede|parietal)|rotura|ruptura/],
+  ['fistula', 'Deiscência / fístula', 1, /deiscencia|fistul|trajeto\s+fistuloso/],
+  ['colecao', 'Coleção / abscesso', 1, /colec(?:ao|oes)|abscess|empiema|bilioma|urinoma|fleimao|flegmao|flegmonos|liquido\s+loculado|loculac/],
+  ['gaspermeio', 'Gás de permeio / na parede', 1, /gas\s+de\s+permeio|bolhas?\s+(?:gasosas?\s+|de\s+gas\s+)?de\s+permeio|(?:focos?\s+)?gasosos?\s+de\s+permeio|conteudo\s+gasoso|nivel\s+hidroaereo\s+(?:no|em\s+seu)\s+interior|gas\s+(?:no|em\s+seu)\s+interior|gas\s+(?:na|em)\s+parede|gas\s+intramural|enfisematos/],
+  ['hemoperit', 'Hemoperitônio / líquido denso', 1, /hemoperitoni|hemorretroperitoni|hemoretroperitoni|liquido\s+(?:livre\s+)?(?:denso|hiperdenso|espesso|hematico|hemorragico)|conteudo\s+(?:hematico|hemorragico)/],
+  ['pseudoaneur', 'Pseudoaneurisma', 1, /pseudo-?aneurisma/],
+  ['trombose', 'Trombose / embolia / falha de enchimento', 1, /trombo(?:se|s|tic\w+)?\b|tromboembol\w+|embolia|embolo|falhas?\s+de\s+enchimento|oclusao\s+(?:arterial|venosa|vascular|d[ae]\s+(?:arteria|veia|ams|vms|tronco))|\btep\b/],
+  ['disseccao', 'Dissecção', 1, /dissecc?ao|flap\s+intimal/],
+  ['orgsolido', 'Lesão traumática de órgão sólido', 1, /lacerac|contusao\s+(?:hepatic|esplenic|renal|pancreatic)\w*|\baast\b|lesao\s+(?:hepatic|esplenic|renal|pancreatic)\w*\s+(?:traumatic\w+|grau)|hematoma\s+subcapsular|fratura\s+(?:hepatic|esplenic|renal)\w*|desvasculariza/],
+  ['pneumotorax', 'Pneumotórax', 1, /pneumotorax|hidropneumotorax/],
+  ['hemotorax', 'Hemotórax', 1, /hemotorax/],
+  ['pneumomed', 'Pneumomediastino', 1, /pneumomediastino/],
+  ['encarcer', 'Encarceramento / estrangulamento', 1, /encarcerad|encarceramento|estrangulad|estrangulamento/],
+  ['corpoestr', 'Corpo estranho', 1, /corpo\s+estranho|gossipiboma|textiloma|compressa\s+(?:cirurgica|retida)/],
+  ['necrose', 'Necrose / área sem realce', 1, /necros|necrotic|areas?\s+(?:sem|hipocaptantes?|de\s+ausencia\s+de)\s+realce|gangren/],
+  ['obstrucao', 'Obstrução intestinal', 2, /obstruc(?:ao|oes)\s+(?:intestinal|intestinais|de\s+delgado|colica|de\s+alcas?)|(?:padrao|quadro|abdome\s+agudo|processo)\s+obstrutivo|obstrutiv\w*\s+(?:intestinal|de\s+delgado|colic\w+|de\s+alcas?)|suboclus|oclusao\s+intestinal|(?:ponto|zona|area)\s+de\s+transicao|transicao\s+(?:abrupta\s+)?de\s+calibre|(?:distensao|dilatacao)\s+(?:liquida\s+|gasosa\s+|hidroaerea\s+|difusa\s+)?(?:de|das)\s+alcas|alcas\s+(?:de\s+delgado\s+|intestinais\s+|delgadas\s+|jejunais\s+|ileais\s+|colicas\s+)?(?:distendidas|dilatadas)|niveis\s+hidroaereos|sinal\s+das\s+fezes/],
+  ['hematoma', 'Hematoma', 2, /hematoma/],
+  ['liquido', 'Líquido livre', 2, /liquido\s+livre|ascite|liquido\s+(?:intraperitoneal|peritoneal|na\s+cavidade|entre\s+(?:as\s+)?alcas|interalcas|inter-alcas|pelvico|na\s+pelve|em\s+pelve|laminar|perihepatic\w+|peri-hepatic\w+|periesplenic\w+|peri-esplenic\w+|perivesicular|pericolic\w+|periapendicular|em\s+goteiras?|no\s+fundo\s+de\s+saco)|derrame\s+peritoneal/],
+  ['apendice', 'Apêndice alterado', 2, /apendicite|apendice[^.;]{0,70}?\b(espessad|aumentad|distendid|dilatad|inflamad|inflamator|calibre\s+aumentado|realce\s+parietal|edemaciad)|(?:espessamento|distensao|dilatacao)\s+d[oe]\s+apendice/],
+  ['apendicolito', 'Apendicolito', 2, /apendicolito|fecalito|coprolito/],
+  ['naovisto', 'Apêndice não visualizado', 2, /apendice[^.;]{0,40}?nao\s+(?:foi\s+)?(?:visualizad|caracterizad|identificad|individualizad)|nao\s+(?:foi\s+|se\s+)?(?:visualiz|caracteriz|identific|individualiz)\w+\s+(?:o\s+)?apendice/, true],
+  ['colecistite', 'Colecistite / vesícula alterada', 2, /colecistite|(?:vesicula(?:\s+biliar)?|parede\s+vesicular|paredes?\s+da\s+vesicula)[^.;]{0,70}?\b(espessa|distendid|hiperdistendid|hidropic|edema|densificacao|realce\s+parietal)|espessamento\s+(?:parietal\s+|das\s+paredes\s+)?(?:da\s+vesicula|vesicular)/],
+  ['viabiliar', 'Dilatação de via biliar / coledocolitíase', 2, /(?:dilatacao|ectasia)\s+(?:d[ae]s?\s+)?vias?\s+biliar\w*|(?:dilatacao|ectasia)\s+(?:d[oe]\s+)?(?:coledoco|hepatocoledoco|arvore\s+biliar)|(?:coledoco|hepatocoledoco|vias?\s+biliar\w*)[^.;]{0,50}?\b(dilatad|dilatac|ectasi|calibre\s+aumentado)|coledocolitiase|calculos?\s+(?:no|em)\s+(?:coledoco|hepatocoledoco)/],
+  ['pneumobilia', 'Pneumobilia', 2, /pneumobilia|aerobilia/],
+  ['pancreatite', 'Pancreatite / pâncreas alterado', 2, /pancreatite|pancreas[^.;]{0,70}?\b(aumentad|edemaciad|heterogene|borrad|tumefeit)|(?:densificacao|borramento)\s+(?:d[ae]\s+gordura\s+)?peripancreatic\w+/],
+  ['diverticulite', 'Diverticulite', 2, /diverticulite|diverticul[^.;]{0,90}?\b(espessamento|densificacao|inflamat|borramento)/],
+  ['espessalca', 'Espessamento parietal de alça', 2, /(?:alcas?|colon|sigmoide|ileo|jejun\w*|reto|ceco|delgado|duoden\w*|estomago|gastric\w+|antro|intestin\w+|esofag\w+)[^.;]{0,60}?\b(espessamento\s+parietal|paredes?\s+espessad\w+|espessad\w+)|espessamento\s+(?:parietal|d[ae]s?\s+paredes?)[^.;]{0,50}?\b(?:alcas?|colon|sigmoide|ileo|jejun\w*|reto|ceco|delgado|duoden\w*|estomago|gastric\w+|antro|intestin\w+|esofag\w+)/],
+  ['massa', 'Nódulo / massa / lesão focal', 2, /nodul|massas?\b(?!\s+muscular)|lesao\s+(?:expansiva|solida|focal|hipodensa|hiperdensa|hipervascular|hipovascular|infiltrativa|vegetante|estenosante|cistica|nodular|suspeita)|lesoes\s+(?:expansivas|solidas|focais|hipodensas|nodulares|suspeitas)|formacao\s+(?:expansiva|nodular|solida|cistica|tumoral)|neoplasi|tumor|implantes?\s+(?:peritonea|secundari|nodular|metasta)\w*|carcinomatose|metasta/],
+  ['hernia', 'Hérnia', 2, /hernia/],
+  ['aneurisma', 'Aneurisma', 2, /(?<!pseudo)(?<!pseudo-)aneurisma/],
+  ['infarto', 'Infarto de órgão', 2, /infarto/],
+  ['fratura', 'Fratura', 2, /fratura/],
+  ['derramepc', 'Derrame pericárdico', 2, /derrame\s+pericardico|hemopericardio/],
+  ['linfonodo', 'Linfonodomegalia', 3, /linfonodomegalia|linfonodos?[^.;]{0,40}?\b(aumentad|proeminent|suspeit|necrotic)|adenomegalia|adenopatia|linfadenopatia/],
+  ['derramepl', 'Derrame pleural', 3, /derrame\s+pleural|hidrotorax/],
+  ['consolid', 'Consolidação / atelectasia', 3, /consolidac|atelectasia|opacidades?\s+(?:em\s+vidro\s+fosco|consolidativas?|alveolar)/],
+  ['densific', 'Densificação da gordura', 3, /densificacao|borramento|infiltracao\s+(?:d[ae]\s+gordura|mesenteric\w+)|edema\s+(?:mesenteric\w+|d[oe]\s+mesenterio)|ingurgitamento/],
+  ['calculo', 'Cálculo / litíase', 3, /colelitiase|colecistolitiase|nefrolitiase|ureterolitiase|urolitiase|litiase|calculos?\b/],
+  ['hidronefrose', 'Hidronefrose', 3, /hidronefrose|ureterohidronefrose|uretero-hidronefrose|dilatacao\s+(?:pielocalicial|pielocalicinal|d[oe]\s+sistema\s+coletor)/],
+  ['dispositivo', 'Dreno / sonda / cateter', 3, /\bdrenos?\b|\bcateter\w*|\bsondas?\b|\bprotese\w*|\bstents?\b|\bclipes?\b|\btela\b|\bduplo\s+j\b/],
+];
+const TC_ROT = Object.fromEntries(TCF.map(f => [f[0], f[1]]));
+/* cenários: [id, nome, gatilho na clínica, itens que a TC precisa responder -> ids dos achados] */
+const TCS = [
+  ['po', 'pós-operatório', /(?<![a-z])(?:po|dpo|poi|pod)(?![a-z])|pos-?\s?operatori|reabordagem|relaparotomia|anastomose/, [
+    ['Coleção / abscesso', ['colecao']], ['Gás de permeio na coleção', ['gaspermeio']], ['Deiscência / fístula', ['fistula']], ['Extravasamento de contraste', ['extrav']],
+    ['Pneumoperitônio (esperado × excessivo)', ['pneumoperit']], ['Líquido livre', ['liquido', 'hemoperit']], ['Hematoma / sangramento', ['hematoma', 'sangativo', 'hemoperit']],
+    ['Obstrução × íleo', ['obstrucao']], ['Isquemia de alça', ['isquemia', 'necrose']], ['Posição de drenos e sondas', ['dispositivo']], ['Trombose', ['trombose']], ['Bases pulmonares', ['derramepl', 'consolid']]]],
+  ['trauma', 'trauma', /trauma|(?<![a-z])(?:fab|faf|paf)(?![a-z])|colisao|atropelamento|capotamento|queda\s+d[ae]|acidente|ferimento\s+por|agressao|espancamento/, [
+    ['Lesão de órgão sólido', ['orgsolido']], ['Extravasamento ativo / blush', ['sangativo', 'extrav']], ['Pseudoaneurisma', ['pseudoaneur']], ['Hemoperitônio / líquido livre', ['hemoperit', 'liquido']],
+    ['Gás extraluminal', ['pneumoperit']], ['Hematoma (mesentério, retroperitônio)', ['hematoma']], ['Espessamento de alça', ['espessalca']], ['Pneumotórax / hemotórax', ['pneumotorax', 'hemotorax']], ['Fraturas', ['fratura']]]],
+  ['apendicite', 'apendicite', /apendic/, [
+    ['Apêndice alterado', ['apendice']], ['Apendicolito', ['apendicolito']], ['Perfuração / gás extraluminal', ['perfuracao', 'pneumoperit']], ['Abscesso / fleimão', ['colecao']], ['Líquido livre', ['liquido']]]],
+  ['biliar', 'colecistite e via biliar', /colecist|colangit|coledocolit|colelit|vesicula|via\s+biliar|ictericia\s+obstrutiva/, [
+    ['Vesícula alterada', ['colecistite']], ['Cálculo', ['calculo']], ['Gás na parede ou na luz', ['gaspermeio']], ['Perfuração / coleção perivesicular', ['perfuracao', 'colecao']], ['Dilatação de via biliar', ['viabiliar']], ['Pneumobilia', ['pneumobilia']], ['Pâncreas', ['pancreatite']]]],
+  ['pancreatite', 'pancreatite aguda', /pancreatite/, [
+    ['Necrose', ['necrose']], ['Coleção', ['colecao']], ['Gás em coleção', ['gaspermeio']], ['Trombose esplênica / porta', ['trombose']], ['Pseudoaneurisma', ['pseudoaneur']], ['Causa biliar', ['calculo', 'viabiliar']], ['Derrame pleural / ascite', ['derramepl', 'liquido']]]],
+  ['diverticulite', 'diverticulite', /diverticul/, [
+    ['Diverticulite', ['diverticulite']], ['Abscesso', ['colecao']], ['Gás pericólico / à distância', ['pneumoperit']], ['Líquido livre', ['liquido']], ['Fístula', ['fistula']], ['Obstrução', ['obstrucao']]]],
+  ['obstrucao', 'obstrução intestinal', /obstru|suboclus|brida|aderenci|volvo|(?<![a-z])aao(?![a-z])|parada\s+de\s+eliminacao/, [
+    ['Obstrução / ponto de transição', ['obstrucao']], ['Alça fechada / volvo', ['alcafechada']], ['Sofrimento de alça', ['isquemia', 'necrose']], ['Pneumatose / gás portal', ['pneumatose', 'gasporta']], ['Líquido livre', ['liquido']], ['Pneumoperitônio', ['pneumoperit']], ['Hérnia como causa', ['hernia', 'encarcer']], ['Massa como causa', ['massa']]]],
+  ['isquemia', 'isquemia mesentérica', /isquemia\s+(?:mesenteric|intestinal|enteromesenteric)|angina\s+mesenteric|trombose\s+mesenteric/, [
+    ['Oclusão / trombose de vaso mesentérico', ['trombose']], ['Realce parietal / sofrimento', ['isquemia', 'necrose']], ['Pneumatose', ['pneumatose']], ['Gás portomesentérico', ['gasporta']], ['Líquido livre', ['liquido']], ['Pneumoperitônio', ['pneumoperit']]]],
+  ['perfurado', 'perfuração de víscera oca', /perfura|pneumoperitoni|(?<![a-z])aap(?![a-z])/, [
+    ['Pneumoperitônio', ['pneumoperit']], ['Descontinuidade da parede / local', ['perfuracao']], ['Extravasamento de contraste', ['extrav']], ['Coleção', ['colecao']], ['Líquido livre', ['liquido']]]],
+  ['sangramento', 'sangramento / hematoma', /sangramento|hemorragi|hematoma|queda\s+d[ae]\s+h[bg]|choque\s+hemorragic|anticoagul/, [
+    ['Extravasamento ativo', ['sangativo', 'extrav']], ['Hematoma', ['hematoma']], ['Pseudoaneurisma', ['pseudoaneur']], ['Hemoperitônio', ['hemoperit']]]],
+  ['hernia', 'hérnia', /hernia/, [
+    ['Hérnia', ['hernia']], ['Encarceramento / estrangulamento', ['encarcer']], ['Obstrução a montante', ['obstrucao']], ['Sofrimento de alça', ['isquemia', 'necrose']], ['Líquido livre', ['liquido']]]],
+  ['torax', 'tórax', /(?<![a-z])tep(?![a-z])|tromboembolismo\s+pulmonar|empiema|derrame\s+pleural|pneumotorax|hemotorax/, [
+    ['Embolia / falha de enchimento', ['trombose']], ['Derrame / empiema', ['derramepl', 'colecao']], ['Pneumotórax', ['pneumotorax']], ['Consolidação', ['consolid']], ['Pneumomediastino', ['pneumomed']]]],
+];
+const TC_TERM = /[;:]|[.!?]\s|,\s+(?:com|porem|mas|contudo|entretanto|todavia|exceto|apesar|embora|notando-se|observando-se|destacando-se|havendo|determinando|associad[oa]s?\s+a|ha|nota-se|notam-se|observa-se|observam-se|identifica-se|identificam-se)\b|\b(?:porem|mas|contudo|entretanto|todavia|exceto|apesar\s+de|embora)\b|(?:\be|,)\s+(?:pequen\w+|moderad\w+|grande|volumos\w+|acentuad\w+|discret\w+|leve|minim\w+|presenca\s+de|nota-se|notam-se|observa-se|observam-se|identifica-se|identificam-se|ha|evidencia-se|caracteriza-se|visualiza-se|persist\w+|mantem-se|mantid\w+)\b/g;
+const TC_DUV = /nao\s+(?:se\s+pode|e\s+possivel|sendo\s+possivel|se\s+podendo|podendo)\s+(?:excluir|afastar|descartar)|nao\s+(?:se\s+)?(?:exclui|afasta|descarta)\w*|sem\s+(?:que\s+se\s+possa|poder)\s+(?:excluir|afastar|descartar)|possivel(?:mente)?|possibilidade|a\s+esclarecer|duvidos\w+|questionavel|indeterminad\w+|considerar|nao\s+(?:e\s+)?conclusiv\w+|inconclusiv\w+/;
+const TC_DUV_POS = /^[\s,()\-–]{0,4}(?:a\s+esclarecer|\(\?\)|\?|nao\s+(?:pode|podendo)\s+ser\s+(?:excluid|afastad|descartad)\w+|duvidos\w+|possivel|questionavel|indeterminad\w+)/;
+const TC_NEG = /(?<![a-z])(?:ausencia|ausentes?|sem|nao\s+ha|nao\s+houve|nao\s+se\s+(?:observ|identific|evidenci|caracteriz|visualiz|not|detect|individualiz)\w+|nao\s+(?:foi|foram|sao|e)\s+(?:observad|identificad|evidenciad|caracterizad|visualizad|detectad|notad|individualizad)\w+|nao\s+(?:observad|identificad|evidenciad|caracterizad|visualizad|detectad)\w+|negativ\w+\s+para|livres?\s+de|nenhum\w*|inexist\w+|afastad\w+|descartad\w+|excluid\w+|nao\s+apresenta\w*|nao\s+demonstra\w*|nao\s+mostra\w*|desaparecimento|resolucao\s+(?:d[aeo]s?|completa)|nao\s+mais)(?![a-z])/;
+const TC_NEG_POS = /^[\s:,()\-–]{0,4}(?:ausentes?|nao\s+(?:observad|identificad|evidenciad|caracterizad|visualizad|detectad)\w+|negativ\w+|inexistentes?|nao\s+ha)(?![a-z])/;
+const TC_MEDIDA = /\d+(?:[.,]\d+)?\s*(?:x\s*\d+(?:[.,]\d+)?\s*)*(?:cm|mm|ml|cc|uh)\b|\bmedindo\b|\bmede\b|\bvolume\s+(?:estimado|de)\b|\bem\s+(?:pequena|moderada|grande|discreta|leve|minima|acentuada)\s+quantidade|\bde\s+(?:pequeno|moderado|grande)\s+volume/;
+const TC_LIM = /(?:na\s+)?ausencia\s+d[eo]\s+(?:meio\s+de\s+)?contraste|sem\s+(?:a\s+)?(?:administracao|injecao|uso|utilizacao|infusao)\s+(?:endovenosa\s+|venosa\s+|intravenosa\s+|ev\s+)?(?:d[eo]\s+)?(?:meio\s+de\s+)?contraste|sem\s+(?:o\s+uso\s+de\s+|meio\s+de\s+)?contraste|nao\s+contrastad|limitad[oa]|limitacao|limitacoes|limitando|artefato|prejudicad[oa]|subotim|degradad[oa]|nao\s+foi\s+(?:possivel|administrado)|sem\s+fase\s+(?:arterial|portal|excretora|tardia)|fase\s+unica/;
+const TC_COMCT = /apos\s+(?:a\s+)?(?:injecao|administracao|infusao)|com\s+contraste|pos-?contraste|fases?\s+(?:arterial|portal|venosa|excretora|tardia)|antes\s+e\s+apos/;
+
+function tcIsHead(raw, inicio) {
+  const bullet = /^\s*(?:[-•*>#]\s*)+/.test(raw);
+  const t = raw.replace(/^\s*(?:[-•*>#]\s*)+/, '').trim();
+  if (!t) return null;
+  const F = foldA(t);
+  const m = F.match(TC_MODRE);
+  if (!m) return null;
+  const rest = F.slice(m[0].length);
+  if (/^\s*(?:ANTERIOR|PREVI[AO]|PREGRESS|COMPARATIV|DE CONTROLE ANTERIOR|REALIZAD[AO] EM OUTR)/.test(rest)) return null;
+  const head = t.split(':')[0];
+  const shout = head.length <= 110 && head === head.toUpperCase() && /\p{Lu}{2}/u.test(head) && !/[.;]\s/.test(head);
+  const keep = /\d{1,2}\/\d{1,2}/.test(rest.slice(0, 110)) || /^[^:.;]{0,70}:/.test(rest) || /SEM LAUDO|IMPRESSAO (?:DA )?(?:EQUIPE|CIRURGIA|CG)/.test(rest.slice(0, 110));
+  const curto = t.length <= 90 && !/[.;!?]$/.test(t) && !/[.;]\s/.test(t);
+  if (shout || ((inicio || bullet) && (keep || curto))) return t;
+  return null;
+}
+/* separa o colado em exames: {head (linha do título, como veio), lines (corpo), meta (linhas administrativas)} */
+function tcBlocos(text) {
+  const L = String(text || '').replace(/\r/g, '').replace(/\u00a0/g, ' ').split('\n');
+  const B = []; let cur = null, inicio = true;
+  for (const raw of L) {
+    const t = raw.trim();
+    if (!t) { inicio = true; if (cur) cur.lines.push(''); continue; }
+    if (/^#?\s*EXAMES?\s+DE\s+IMAGE(?:M|NS)\s*:?\s*$/.test(foldA(t))) { inicio = true; continue; }
+    const h = tcIsHead(raw, inicio);
+    if (h) { cur = { head: h, lines: [] }; B.push(cur); }
+    else { if (!cur) { cur = { head: null, lines: [] }; B.push(cur); } cur.lines.push(t); }
+    inicio = false;
+  }
+  const R = [];
+  for (let i = 0; i < B.length; i++) {
+    const b = B[i];
+    if (!b.head && !b.lines.some(x => x.trim())) continue;
+    if (!b.head && B[i + 1] && B[i + 1].head) { B[i + 1].pre = b.lines.filter(x => x.trim()); continue; }
+    R.push(b);
+  }
+  return R;
+}
+/* datas rotuladas nas linhas administrativas; a de nascimento nunca entra */
+function tcDatas(lines, hoje) {
+  const r = { exame: null, laudo: null, gen: null };
+  for (const l of lines) {
+    const F = foldA(l);
+    const re = new RegExp(DATE_SRC, 'g'); let m;
+    while ((m = re.exec(l))) {
+      const o = mkDate(m[1], m[2], m[3], hoje); if (!o) continue;
+      const antes = F.slice(Math.max(0, m.index - 44), m.index);
+      if (TC_DT_SKIP.test(antes)) continue;
+      const tok = { o, raw: m[0] };
+      if (TC_DT_EXAME.test(antes)) { if (!r.exame) r.exame = tok; }
+      else if (TC_DT_LAUDO.test(antes)) { if (!r.laudo) r.laudo = tok; }
+      else if (TC_DT_GEN.test(antes)) { if (!r.gen) r.gen = tok; }
+    }
+  }
+  return r;
+}
+const tcSoData = F => /^(?:DATA|DT\.?|REALIZAD[OA]|EXECUTAD[OA]|LAUDAD[OA]|LIBERAD[OA]|EMITID[OA]|ASSINAD[OA]|IMPRESS[OA]|HORA)\b[^.]{0,40}\d{1,2}\/\d{1,2}(?:\/\d{2,4})?(?:\s*(?:-|as|às|,)?\s*\d{1,2}[:hH]\d{0,2}(?::\d{2})?)?\s*$/i.test(F);
+function tcSentencas(lines) {
+  const J = [];
+  for (const l of lines) {
+    const t = squash(String(l).replace(/^\s*(?:[-•*>]\s*)+/, ''));
+    if (!t) continue;
+    if (J.length && !/[.:;!?)]$/.test(J[J.length - 1]) && /^\p{Ll}/u.test(t)) J[J.length - 1] += ' ' + t; else J.push(t);
+  }
+  const out = [];
+  for (const p of J) {
+    const q = p.replace(/(\p{Ll}\.)(?=\p{Lu}\p{Ll})/gu, '$1 ');
+    for (const s of q.split(/(?<=[.!?;])\s+(?=[\p{Lu}"“(\[]|\d{1,2}[.)]\s+\p{L})/u)) { const x = s.trim(); if (x && /\p{L}/u.test(x)) out.push(x); }
+  }
+  return out;
+}
+/* estado de um achado na frase: 'pos' (o laudo afirma), 'neg' (nega), 'duv' (não fecha). Na dúvida entre negar e afirmar, 'duv'. */
+function tcEstado(F, ini, fim, ancora) {
+  let inicio = 0, m;
+  const re = new RegExp(TC_TERM.source, 'g');
+  while ((m = re.exec(F))) { if (m.index + m[0].length <= ancora) inicio = m.index + m[0].length; else break; }
+  const pre = F.slice(Math.max(inicio, ancora - 150), ancora);
+  const pos = F.slice(fim, fim + 95);
+  if (TC_DUV.test(pre) || TC_DUV_POS.test(pos)) return 'duv';
+  if (TC_NEG_POS.test(pos)) return 'neg';
+  // "X não caracterizado": negado; "X não caracterizado no exame anterior" é achado novo — fica para conferir
+  const pn = pos.match(/^([^.;,:]{0,34}?)\bnao\s+(?:mais\s+)?(?:foi\s+|foram\s+|e\s+|sao\s+|se\s+)?(?:caracterizad|identificad|observad|evidenciad|visualizad|detectad|demonstrad|individualizad)\w+([^.;]{0,40})/);
+  if (pn) return /anterior|previ[oa]|previamente|outro\s+exame|estudo\s+de/.test(pn[2]) || TC_MEDIDA.test(pn[1]) ? 'duv' : 'neg';
+  let cue = null, mm;
+  const g = new RegExp(TC_NEG.source, 'g');
+  while ((mm = g.exec(pre))) cue = mm;
+  if (!cue) return 'pos';
+  // negado, mas com medida ou quantidade logo depois: não se mede o que não existe — fica para conferir
+  const cauda = F.slice(fim, fim + 60).split(/[.;]|,\s|\s+e\s+|\s+ou\s+/)[0];
+  if (TC_MEDIDA.test(cauda)) return 'duv';
+  // "sem A, B": B só é negado se a lista fecha com ou/nem/e; senão pode ser frase nova — fica para conferir
+  const entre = pre.slice(cue.index + cue[0].length);
+  if (/,\s/.test(entre)) {
+    const ult = entre.slice(entre.lastIndexOf(',') + 1);
+    const fecha = /(?:^|\s)(?:ou|nem|e|e\/ou)\s+(?:[\w-]+\s+){0,3}$/.test(ult) || /^[^.;]*?(?:,|\s)\s*(?:ou|nem|e\/ou)\s/.test(F.slice(fim, fim + 120));
+    if (!fecha) return 'duv';
+  }
+  return 'neg';
+}
+const TC_PESO = { pos: 3, duv: 2, neg: 1 };
+function tcAchados(sent) {
+  const F = low(sent), by = new Map();
+  for (const [id, rot, nv, re, literal] of TCF) {
+    const g = new RegExp(re.source, 'g'); let m;
+    while ((m = g.exec(F))) {
+      if (!m[0]) { g.lastIndex++; continue; }
+      const anc = m[1] != null ? m.index + m[0].lastIndexOf(m[1]) : m.index;
+      let fim = m.index + m[0].length; while (fim < F.length && /[a-z0-9]/.test(F[fim])) fim++;
+      const st = literal ? 'pos' : tcEstado(F, m.index, fim, anc);
+      const a = by.get(id);
+      if (!a || TC_PESO[st] > TC_PESO[a.st]) by.set(id, { id, rot, nv, st });
+    }
+  }
+  return [...by.values()];
+}
+/* um exame: título, data, seções e frases */
+function tcExame(b, hoje, pontos) {
+  const corpo = [], meta = [];
+  let inline = '', titulo = '', dtTok = null, par = '';
+  if (b.head) {
+    let h = b.head;
+    const ip = h.match(IMP_PAREN);
+    if (ip && ip.index < 90) h = (h.slice(0, ip.index) + h.slice(ip.index + ip[0].length)).replace(/\s{2,}/g, ' ');
+    const dt = findDate(h, hoje);
+    if (dt && dt.index < 120) {
+      titulo = h.slice(0, dt.index); dtTok = { o: dt.o, raw: h.slice(dt.index, dt.index + dt.len) };
+      let after = h.slice(dt.index + dt.len).replace(/^\s*\)?\s*:?\s*/, '');
+      const pm = after.match(/^\s*\(([^)]*)\)/); if (pm) { par = pm[1]; after = after.slice(pm[0].length); }
+      inline = after.replace(/^\s*[:\-–—]\s*/, '');
+    } else {
+      const ci = h.indexOf(':');
+      if (ci > 0 && ci < 110) { titulo = h.slice(0, ci); inline = h.slice(ci + 1); } else titulo = h;
+    }
+    titulo = titulo.replace(/\(\s*$/, '');
+  }
+  for (const l of b.lines) {
+    if (!l.trim()) { corpo.push(''); continue; }
+    const F = foldA(l.replace(/^\s*(?:[-•*>#]\s*)+/, ''));
+    if (TC_META.test(F) || TC_RODAPE.test(F) || tcSoData(F)) meta.push(l); else corpo.push(l);
+  }
+  const ds = tcDatas(meta.concat(b.pre || []), hoje);
+  let data = dtTok, origem = dtTok ? 'titulo' : '';
+  if (!data && ds.exame) { data = ds.exame; origem = 'exame'; }
+  if (!data && ds.gen) { data = ds.gen; origem = 'gen'; }
+  if (!data && ds.laudo) { data = ds.laudo; origem = 'laudo'; }
+  const H = titulo.trim() ? imgHead(titulo) : '';
+  // seções
+  const sec = { IND: [], TEC: [], COMP: [], ANA: [], IMP: [], OBS: [] };
+  let cur = 'ANA';
+  inline = inline.replace(/^[\s:\-–—]+/, '');
+  const linhas = (inline.trim() ? [inline] : []).concat(corpo);
+  for (let l of linhas) {
+    if (!l.trim()) continue;
+    // rótulo de seção no meio da linha vira quebra
+    const partes = l.replace(/([.;])\s+((?:Impress[ãa]o|Conclus[ãa]o|Opini[ãa]o|IMPRESS[ÃA]O|CONCLUS[ÃA]O|OPINI[ÃA]O)(?:\s+diagn[óo]stica|\s+DIAGN[ÓO]STICA)?\s*:)/g, '$1\n$2').split('\n');
+    for (let p of partes) {
+      p = p.replace(/^\s*(?:[-•*>#]\s*)+/, '').trim(); if (!p) continue;
+      const F = foldA(p);
+      for (const [k, re] of TC_SEC) { const m = F.match(re); if (m) { cur = k; p = p.slice(m[0].length).trim(); break; } }
+      if (p) sec[cur].push(p);
+    }
+  }
+  const limpa = arr => cleanLaudo(arr).lines;
+  const S = {}; for (const k of Object.keys(sec)) S[k] = tcSentencas(limpa(sec[k]));
+  return { head: b.head, titulo: H, data, origem, par, corpo, sec: S, inline };
+}
+/* laudo sem as linhas de identificação e de assinatura: é o que vai para a IA */
+function tcSemId(laudo) {
+  return String(laudo || '').replace(/\r/g, '').split('\n').filter(l => {
+    const F = foldA(l.replace(/^\s*(?:[-•*>#]\s*)+/, ''));
+    return !(TC_META.test(F) || /^\s*(?:DRA?\.?\s+[\p{L} .]+?)?\s*[-–]?\s*CRM\s*[-:]?\s*[\w\/-]*\d/u.test(F) || /ASSINAD[OA]\s+(?:ELETRONICAMENTE|DIGITALMENTE)?\s*POR/.test(F));
+  }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+function tcHD(clin) {
+  const L = String(clin || '').replace(/\r/g, '').split('\n');
+  const i = L.findIndex(l => /^\s*#?\s*HD\s*:/i.test(l));
+  if (i < 0) return [];
+  const out = [];
+  const first = L[i].replace(/^\s*#?\s*HD\s*:\s*/i, '').trim(); if (first) out.push(first);
+  for (let j = i + 1; j < L.length; j++) {
+    const t = L[j].trim();
+    if (!t) { if (out.length) break; continue; }
+    if (/^#/.test(t) || /^PROTOCOLO TRAUMA/i.test(t)) break;
+    out.push(t);
+  }
+  return out;
+}
+function tc(laudo, opts) {
+  opts = opts || {};
+  const hoje = opts.hoje || new Date();
+  const pontos = [];
+  const blocos = tcBlocos(laudo);
+  const clin = String(opts.clinica || ''), resumo = String(opts.resumo || '').trim();
+  const hd = tcHD(clin);
+  if (!blocos.length) return { atencao: '', pront: '', pontos: [], exames: [], cenarios: [], vazio: true };
+  const E = blocos.map(b => tcExame(b, hoje, pontos));
+  /* ---------- prontuário: mesmo formatador da seção # EXAMES DE IMAGEM (skill 5.8) ---------- */
+  const pp = [];
+  const ents = [];
+  E.forEach((e, i) => {
+    const sec = { inline: '', lines: [] };
+    if (e.head) {
+      let item = e.head;
+      if (e.data && e.origem !== 'titulo') { // data veio das linhas administrativas: entra depois do título
+        const ci = e.head.indexOf(':');
+        item = ci > 0 ? e.head.slice(0, ci) + ' ' + e.data.raw + ':' + e.head.slice(ci + 1) : e.head + ' ' + e.data.raw + ':';
+      } else if (!e.data && !/:/.test(e.head)) item = e.head + ':';
+      sec.lines.push({ item });
+    } else {
+      sec.lines.push({ item: 'TC' + (e.data ? ' ' + e.data.raw : '') + ':' });
+      pontos.push('Exame sem título no texto colado: tratei como TC — confira.');
+    }
+    for (const l of e.corpo) if (l.trim()) sec.lines.push(l);
+    const r = imgEntries(sec, hoje, pp);
+    r.forEach(x => ents.push(Object.assign(x, { i })));
+    if (e.origem === 'laudo') pontos.push(`Sem data do exame em "${e.titulo || 'TC'}": usei a data do laudo (${dS(e.data.o)}) — confira.`);
+  });
+  for (const p of pp) if (!pontos.includes(p)) pontos.push(p);
+  const pront = ents.length ? [TITLES.IMG].concat(ents.sort((a, b) => a.k - b.k || a.i - b.i).map(x => x.l)).join('\n') : '';
+  /* ---------- atenção ---------- */
+  const cenTxt = low(hd.join('\n') + '\n' + resumo + (hd.length || resumo ? '' : '\n' + clin.slice(0, 500)));
+  let cens = TCS.filter(c => c[2].test(cenTxt));
+  let cenFonte = 'clínica';
+  if (!cens.length && !cenTxt.trim()) {
+    const ind = low(E.map(e => e.sec.IND.join(' ')).join(' '));
+    if (ind.trim()) { cens = TCS.filter(c => c[2].test(ind)); cenFonte = 'indicação do laudo'; }
+  }
+  cens = cens.slice(0, 2);
+  const cenIds = new Set(cens.flatMap(c => c[3].flatMap(x => x[1])));
+  const visto = new Map(); // id -> melhor estado em qualquer exame
+  const det = [];
+  const out = [];
+  const exInfo = [];
+  E.forEach((e, idx) => {
+    if (idx) out.push('');
+    const tit = (e.titulo || 'TC') + (e.data ? ' · ' + dS(e.data.o) : '') + (e.par ? ` (${e.par})` : '');
+    out.push(tit);
+    const semLaudo = e.head && IMP_PAREN.test(e.head) || /^\s*(?:sem laudo|laudo pendente|aguardando laudo)/i.test(e.inline || '');
+    if (e.sec.IMP.length) { out.push(semLaudo ? 'IMPRESSÃO DA EQUIPE (como veio)' : 'IMPRESSÃO DO LAUDO'); out.push(e.sec.IMP.join(' ')); }
+    const naAna = new Map();
+    const rows = [];
+    const add = (s, origem) => {
+      let hits = tcAchados(s);
+      if (origem === 'IMP') hits = hits.filter(h => naAna.get(h.id) !== h.st);
+      else for (const h of hits) { const a = naAna.get(h.id); if (!a || TC_PESO[h.st] > TC_PESO[a]) naAna.set(h.id, h.st); }
+      for (const h of hits) { const a = visto.get(h.id); if (!a || TC_PESO[h.st] > TC_PESO[a]) visto.set(h.id, h.st); }
+      hits = hits.map(h => (h.nv === 3 && cenIds.has(h.id)) ? Object.assign({}, h, { nv: 2 }) : h);
+      if (hits.length) rows.push({ s, hits, origem });
+      for (const h of hits) det.push({ e: idx, id: h.id, st: h.st, nv: h.nv, s });
+      return hits.length;
+    };
+    const corpoS = e.sec.ANA.concat(e.sec.COMP, e.sec.OBS);
+    for (const s of corpoS) add(s, 'ANA');
+    for (const s of e.sec.IMP) add(s, 'IMP');
+    const rot = hs => hs.sort((a, b) => a.nv - b.nv).map(h => h.rot).join(' · ');
+    const alerta = rows.filter(r => r.hits.some(h => h.st === 'pos' && h.nv <= 2))
+      .sort((a, b) => Math.min(...a.hits.filter(h => h.st === 'pos').map(h => h.nv)) - Math.min(...b.hits.filter(h => h.st === 'pos').map(h => h.nv)));
+    const duv = rows.filter(r => r.hits.some(h => h.st === 'duv'));
+    const pert = h => h.st === 'neg' && (h.nv === 1 || cenIds.has(h.id));
+    const neg = rows.filter(r => r.hits.some(pert));
+    const outros = rows.filter(r => !r.hits.some(h => h.st === 'pos' && h.nv <= 2) && r.hits.some(h => h.st === 'pos' && h.nv === 3));
+    const quem = semLaudo ? 'A IMPRESSÃO' : 'O LAUDO';
+    if (alerta.length) { out.push(''); out.push(`ALERTAS QUE ${quem} CITA`); alerta.forEach((r, i) => out.push(`${i + 1}. ${rot(r.hits.filter(h => h.st === 'pos'))} — ${r.s}`)); }
+    if (duv.length) { out.push(''); out.push(`${quem} NÃO FECHA (confira a frase)`); duv.forEach(r => out.push(`- ${rot(r.hits.filter(h => h.st === 'duv'))} — ${r.s}`)); }
+    if (neg.length) { out.push(''); out.push(`${quem} NEGA`); neg.forEach(r => out.push(`- ${rot(r.hits.filter(pert))} — ${r.s}`)); }
+    // limitações do exame
+    const lim = [];
+    const comCt = e.sec.TEC.concat(e.sec.ANA).some(s => TC_COMCT.test(low(s))) || /COM CONTRASTE/.test(e.titulo);
+    for (const s of e.sec.TEC.concat(e.sec.ANA, e.sec.OBS, e.sec.IMP)) {
+      const F = low(s);
+      if (!TC_LIM.test(F)) continue;
+      if (/contraste/.test(F) && !/limitad|limitac|prejudic|artefato|nao\s+foi/.test(F) && (TC_COMCT.test(F) || comCt)) continue;
+      if (!lim.includes(s)) lim.push(s);
+    }
+    const semCt = /SEM CONTRASTE/.test(e.titulo) || lim.some(s => /sem\s+(?:a\s+)?(?:administracao|injecao|uso|utilizacao|infusao)?[^.]{0,30}contraste|ausencia\s+d[eo]\s+(?:meio\s+de\s+)?contraste|nao\s+contrastad/.test(low(s)));
+    if (lim.length || semCt) {
+      out.push(''); out.push('LIMITAÇÕES DO EXAME');
+      for (const s of lim) out.push('- ' + s);
+      if (semCt) out.push('- Sem contraste EV: não avalia realce de parede, necrose, trombose nem sangramento ativo.');
+    }
+    if (outros.length) { out.push(''); out.push('OUTROS ACHADOS'); outros.forEach(r => out.push(`- ${rot(r.hits.filter(h => h.st === 'pos'))} — ${r.s}`)); }
+    const mostradas = new Set(alerta.concat(duv, neg, outros).map(r => r.s).concat(lim));
+    const semTermo = corpoS.filter(x => !mostradas.has(x)).length;
+    if (semTermo && mostradas.size) { out.push(''); out.push(`Demais frases do laudo (${semTermo}): sem termo de alerta — leia na vista Prontuário.`); }
+    if (!e.sec.IMP.length && !semLaudo && (e.sec.ANA.length > 2)) pontos.push(`Laudo sem seção de impressão/conclusão${e.titulo ? ' em "' + e.titulo + '"' : ''}.`);
+    if (!rows.length && !e.sec.IMP.length && !lim.length) out.push('Nenhum termo de alerta reconhecido neste texto.');
+    exInfo.push({ titulo: e.titulo || 'TC', data: e.data ? dS(e.data.o) : '', alertas: alerta.length, negados: neg.length, duvidas: duv.length });
+  });
+  // não mencionado para o cenário
+  for (const c of cens) {
+    const falta = c[3].filter(([, ids]) => !ids.some(id => visto.has(id))).map(x => x[0]);
+    out.push(''); out.push(`NÃO MENCIONADO NO LAUDO (cenário: ${c[1]})`);
+    if (falta.length) { out.push(falta.join(' · ')); out.push('Não mencionado não é ausente: se pesar na decisão, pergunte à radiologia.'); }
+    else out.push('Todos os itens do cenário foram citados (afirmados ou negados).');
+  }
+  if (hd.length || resumo) {
+    out.push(''); out.push('CLÍNICA USADA');
+    for (const l of hd.slice(0, 6)) out.push(/^[-•>]/.test(l) ? l : '- ' + l);
+    if (resumo) out.push('- ' + resumo.replace(/\s*\n\s*/g, ' '));
+  }
+  if (!cens.length) pontos.push(hd.length || resumo || clin.trim() ? 'Cenário clínico não reconhecido na clínica colada: a lista de "não mencionado" não foi montada.' : 'Sem clínica: cole o prontuário na 1ª aba ou escreva a clínica em uma linha para montar a lista de "não mencionado".');
+  else if (cenFonte !== 'clínica') pontos.push('Cenário tirado da indicação escrita no laudo (sem clínica colada).');
+  pontos.push('Lista automática por palavra-chave: não substitui a leitura do laudo inteiro.');
+  return { atencao: out.join('\n').replace(/\n{3,}/g, '\n\n').trim(), pront, pontos: [...new Set(pontos)], exames: exInfo, cenarios: cens.map(c => c[0]), det, vazio: false };
+}
+/*</tc-motor>*/
+const PPC = { standardize, update, evolOnly, tc, tcSemId, _t: { fragmentize, mergeExam, foldA, fixDates, labRows, conj1sg, convertVerb, cdTitle, parse, tcBlocos, tcSentencas, tcAchados, tcEstado, tcHD, TCF, TCS } };
 if (typeof module === 'object' && module.exports) module.exports = PPC;
 root.PPC = PPC;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -3009,7 +3456,11 @@ const iarow = $('iarow'), prev = $('prev'), hint = $('hint'), foot = $('foot'), 
 const dia = $('dia'), leito = $('leito'), manter = $('manter'), tabBase = $('tab-base'), tabDia = $('tab-dia'), panBase = $('pan-base'), panDia = $('pan-dia'), diaDot = $('diaDot'), vseg = $('vseg');
 const hasDia = () => !!dia.value.trim();
 let want = 'full';
-const AI_URL = 'https://claude.ai/artifact/X2Xkopkz4TfqWzqgFSkaVw', GH_URL = 'https://viniciosjacinto-cmyk.github.io/Marcosveanholi/padroniza-prontuario/', HUB_URL = '../ferramentas/', BUILD = '20261213-2220';
+const tcBox = $('tc'), tcClin = $('tcClin'), tabTc = $('tab-tc'), panTc = $('pan-tc'), tcDot = $('tcDot'), tseg = $('tseg'), ph2 = $('ph2');
+const tcImgRow = $('tcImgRow'), tcAdd = $('tcAdd'), tcFile = $('tcFile'), tcTarja = $('tcTarja'), tcThumbs = $('tcThumbs');
+let aba = 'base', tcLocal = { atencao: '', pront: '', pontos: [], exames: [], vazio: true }, tcIa = null, tcView = 'local', tcWant = 'at', tcStreaming = '', tcCtrl = null, tcImgs = [], imgMax = 0;
+const hints = { nota: hint.textContent, tc: 'Versão local: separa o que o laudo cita, o que nega e o que não menciona. Não interpreta nem cruza com a clínica.' };
+const AI_URL = 'https://claude.ai/artifact/X2Xkopkz4TfqWzqgFSkaVw', GH_URL = 'https://viniciosjacinto-cmyk.github.io/Marcosveanholi/padroniza-prontuario/', HUB_URL = '../ferramentas/', BUILD = '20261216-2238';
 if (HUB_URL && !/__HUB/.test(HUB_URL) && !document.documentElement.classList.contains('embed')) $('hubLink').hidden = false;
 const iaLink = $('iaLink'), ghRow = $('ghRow'), ghLink = $('ghLink');
 let SKILL = null;
@@ -3032,6 +3483,7 @@ const toHTML = note => note.split('\n').map(l => { const [b, r] = part(l); retur
 const cur = () => (view === 'ia' && ia) ? ia : local;
 const say = t => { st.textContent = t; };
 function render() {
+  if (aba === 'tc') return renderTc();
   const c0 = streaming && view === 'ia' ? { note: streaming, pontos: [] } : cur();
   const c = { note: c0.note && want === 'evol' && hasDia() && !(streaming && view === 'ia') ? PPC.evolOnly(c0.note) : c0.note, pontos: c0.pontos };
   out.classList.toggle('streaming', !!streaming && view === 'ia');
@@ -3055,7 +3507,8 @@ function render() {
   for (const b of seg.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === view));
   for (const b of vseg.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.w === want));
   vseg.hidden = !hasDia(); diaDot.hidden = !hasDia();
-  if (!ctrl) iaBtn.textContent = hasDia() ? 'Atualizar evolução com IA' : 'Padronizar com IA';
+  tseg.hidden = true; tcDot.hidden = !(hasTc() || tcImgs.length); seg.hidden = !(ia || ctrl); ph2.textContent = 'Pontos a confirmar (fora do prontuário)';
+  syncBtn();
   det.textContent = tipo.value === 'auto' && local.tipoAutoNome && src.value.trim() ? 'detectado: ' + local.tipoAutoNome : '';
 }
 function runLocal() {
@@ -3070,33 +3523,35 @@ function runLocal() {
     nlFeitos = nl0;
     if (local.bad.length) local.pontos = [`ATENÇÃO: há na nota o que não está no texto colado (${[...new Set(local.bad.map(b => `${b.tipo} "${b.txt}"`))].slice(0, 8).join('; ')}). Está marcado em vermelho: confira antes de colar.`].concat(local.pontos);
   }
+  runTcLocal();
   render();
 }
 function dropIA() { if (ctrl) { ctrl.abort(); } ia = null; streaming = ''; view = 'local'; seg.hidden = true; }
 const MARK = /^[ \t]*={3,}[ \t]*EVOLU[ÇC][ÃA]O DO DIA[ \t]*={3,}[ \t]*$/im;
-const changed = () => { clearTimeout(timer); timer = setTimeout(() => { if (ia || ctrl) dropIA(); runLocal(); say(''); }, 120); };
+const changed = () => { clearTimeout(timer); timer = setTimeout(() => { if (ia || ctrl) dropIA(); if (tcIa || tcCtrl) dropTcIA(); runLocal(); say(''); }, 120); };
 src.addEventListener('input', () => {
-  const m = src.value.match(MARK);
-  if (m) { dia.value = src.value.slice(m.index + m[0].length).replace(/^\s*\n/, '').replace(/\s+$/, ''); src.value = src.value.slice(0, m.index).replace(/\s+$/, ''); }
+  const part = reparte(src);
+  if (part && part.tc != null) setTab('tc');
   changed();
 });
 dia.addEventListener('input', changed);
 leito.addEventListener('change', changed);
 manter.addEventListener('change', changed);
+const TABS = { base: [tabBase, panBase], dia: [tabDia, panDia], tc: [tabTc, panTc] }, ORDEM = ['base', 'dia', 'tc'];
 function setTab(t) {
-  const b = t === 'base';
-  tabBase.setAttribute('aria-selected', String(b)); tabDia.setAttribute('aria-selected', String(!b));
-  tabBase.tabIndex = b ? 0 : -1; tabDia.tabIndex = b ? -1 : 0;
-  panBase.hidden = !b; panDia.hidden = b;
+  aba = TABS[t] ? t : 'base';
+  for (const k of ORDEM) { const on = k === aba; TABS[k][0].setAttribute('aria-selected', String(on)); TABS[k][0].tabIndex = on ? 0 : -1; TABS[k][1].hidden = !on; }
+  render();
 }
 tabBase.addEventListener('click', () => setTab('base'));
 tabDia.addEventListener('click', () => { setTab('dia'); dia.focus(); });
-for (const t of [tabBase, tabDia]) t.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const to = t === tabBase ? 'dia' : 'base'; setTab(to); (to === 'dia' ? tabDia : tabBase).focus(); } });
+tabTc.addEventListener('click', () => { setTab('tc'); tcBox.focus(); });
+for (const k of ORDEM) TABS[k][0].addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const to = ORDEM[(ORDEM.indexOf(k) + (e.key === 'ArrowRight' ? 1 : ORDEM.length - 1)) % ORDEM.length]; setTab(to); TABS[to][0].focus(); } });
 vseg.addEventListener('click', e => { const b = e.target.closest('button[data-w]'); if (!b) return; want = b.dataset.w; render(); });
 tipo.addEventListener('change', () => { try { localStorage.setItem('ppc-tipo', tipo.value); } catch (e) {} if (ia) dropIA(); runLocal(); });
 nivel.addEventListener('change', () => { try { localStorage.setItem('ppc-nivel', nivel.value); } catch (e) {} });
-lim.addEventListener('click', () => { src.value = ''; dia.value = ''; leito.value = ''; manter.checked = false; want = 'full'; dropIA(); runLocal(); say(''); iast.textContent = ''; setTab('base'); src.focus(); });
-seg.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; view = b.dataset.v; render(); });
+lim.addEventListener('click', () => { src.value = ''; dia.value = ''; leito.value = ''; manter.checked = false; want = 'full'; tcBox.value = ''; tcClin.value = ''; tcImgs = []; tcThumbsDraw(); tcWant = 'at'; dropTcIA(); dropIA(); runLocal(); say(''); iast.textContent = ''; if (aba === 'tc') tcBox.focus(); else { setTab('base'); src.focus(); } });
+seg.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; if (aba === 'tc') tcView = b.dataset.v; else view = b.dataset.v; render(); });
 
 /* copiar */
 const flash = () => { prev.classList.remove('ok'); void prev.offsetWidth; prev.classList.add('ok'); };
@@ -3109,10 +3564,12 @@ const viaSel = h => {
   let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
   s.removeAllRanges(); d.remove(); return ok;
 };
-const shownNote = () => { const c = cur(); return c.note && want === 'evol' && hasDia() ? PPC.evolOnly(c.note) : c.note; };
+const shownNote = () => { if (aba === 'tc') return String(tcCur()[tcWant === 'pr' ? 'pront' : 'atencao'] || ''); const c = cur(); return c.note && want === 'evol' && hasDia() ? PPC.evolOnly(c.note) : c.note; };
+const shownHTML = n => aba === 'tc' && tcWant === 'at' ? tcHTML(n) : toHTML(n);
+const paraTasy = () => !(aba === 'tc' && tcWant === 'at');
 async function copyRich() {
   const c = { note: shownNote() }; if (!c.note) return;
-  const h = toHTML(c.note); let ok = false;
+  const h = shownHTML(c.note); let ok = false;
   try {
     if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
       await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob(['<meta charset="utf-8">' + h], { type: 'text/html' }), 'text/plain': new Blob([c.note], { type: 'text/plain' }) })]);
@@ -3120,7 +3577,7 @@ async function copyRich() {
     }
   } catch (e) { ok = false; }
   if (!ok) ok = viaSel(h);
-  if (ok) { say('Copiado com negrito. É só colar no Tasy (Ctrl+V).'); flash(); return; }
+  if (ok) { say(paraTasy() ? 'Copiado com negrito. É só colar no Tasy (Ctrl+V).' : 'Copiado com negrito.'); flash(); return; }
   const s = getSelection(), r = document.createRange(); r.selectNodeContents(out); s.removeAllRanges(); s.addRange(r);
   say('Não consegui copiar sozinho. Deixei a nota selecionada: use Ctrl+C.');
 }
@@ -3129,7 +3586,7 @@ async function copyPlain() {
   let ok = false;
   try { await navigator.clipboard.writeText(c.note); ok = true; }
   catch (e) { const t = document.createElement('textarea'); t.value = c.note; t.style.cssText = 'position:fixed;left:-9999px'; document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e2) { ok = false; } t.remove(); }
-  say(ok ? 'Copiado sem negrito (texto puro, para o Keep).' : 'Não consegui copiar. Selecione a nota e use Ctrl+C.');
+  say(ok ? (paraTasy() ? 'Copiado sem negrito (texto puro, para o Keep).' : 'Copiado sem negrito (texto puro).') : 'Não consegui copiar. Selecione a nota e use Ctrl+C.');
   if (ok) flash();
 }
 cb.addEventListener('click', copyRich);
@@ -3390,27 +3847,299 @@ async function runIA() {
     else { iast.textContent = 'Não consegui padronizar com IA' + (e && e.message ? ` (${e.message})` : '') + '. O resultado local continua aqui.'; if (!ia) { view = 'local'; seg.hidden = true; } }
   } finally { clearInterval(relogio); if (my === ctrl || my.signal.aborted) iaIdle(); render(); }
 }
-iaBtn.addEventListener('click', runIA);
+/*<tc-ui>*/
+/* ===== aba Tomografias ===== */
+const hasTc = () => !!tcBox.value.trim();
+const tcCur = () => (tcView === 'ia' && tcIa) ? tcIa : tcLocal;
+const hojeStr = `${p2(hoje.getDate())}/${p2(hoje.getMonth() + 1)}/${hoje.getFullYear()}`;
+function syncBtn() {
+  const run = aba === 'tc' ? tcCtrl : ctrl;
+  iaBtn.textContent = run ? 'Cancelar' : (aba === 'tc' ? 'Analisar com IA' : (hasDia() ? 'Atualizar evolução com IA' : 'Padronizar com IA'));
+  iaBtn.classList.toggle('pri', !run); iaBtn.classList.toggle('sec', !!run);
+  iaLink.textContent = aba === 'tc' ? 'Analisar com IA no Claude' : 'Padronizar com IA no Claude';
+  hint.textContent = aba === 'tc' ? hints.tc : hints.nota;
+}
+/* vista Atenção: primeira linha e títulos em negrito; o resto é texto como veio */
+function tcHTML(t) {
+  const L = String(t || '').split('\n');
+  return L.map((l, i) => {
+    const x = l.trim();
+    if (!x) return '';
+    const m = l.match(/^(RESPOSTA:|EVOLUÇÃO:|Pérola de prova:|Pérola:)(.*)$/);
+    if (m) return '<b>' + esc(m[1]) + '</b>' + sp(esc(m[2]));
+    const nu = x.replace(/\([^)]*\)/g, '');
+    const caixa = x.length <= 80 && !/[.;]$/.test(x) && !/\p{Ll}/u.test(nu.split(/\s[·—]\s/)[0]) && (nu.match(/\p{Lu}/gu) || []).length >= 2 && !/^(?:\d+[.)]|-)\s/.test(x);
+    if (i === 0 || caixa) return '<b>' + sp(esc(l)) + '</b>';
+    return sp(esc(l));
+  }).join('<br>');
+}
+const marca = (html, bad) => {
+  if (!bad || !bad.length) return html;
+  const marks = [...new Set(bad.map(b => esc(b.txt)))].sort((a, b) => b.length - a.length);
+  const re = new RegExp('(?<![\\d.,])(' + marks.map(x => x.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&')).join('|') + ')(?![\\d])', 'g');
+  return html.split(/(<[^>]+>)/).map(s => s.startsWith('<') ? s : s.replace(re, '<mark class="inv" title="Não está no laudo nem na clínica">$1</mark>')).join('');
+};
+function renderTc() {
+  const st0 = !!tcStreaming && tcView === 'ia';
+  const c = st0 ? { atencao: tcStreaming, pront: tcLocal.pront, pontos: [] } : tcCur();
+  const txt = String((tcWant === 'pr' ? c.pront : c.atencao) || '');
+  const has = !!txt.trim();
+  out.classList.toggle('streaming', st0);
+  let html = has ? (tcWant === 'pr' ? toHTML(txt) : tcHTML(txt)) : '';
+  if (has && tcWant === 'at' && !st0) html = marca(html, c.bad);
+  const vazio = st0 ? 'Analisando…' : (tcWant === 'pr' ? (hasTc() ? 'Não reconheci laudo no texto colado.' : (tcImgs.length ? 'Sem laudo em texto: o bloco do prontuário só sai de laudo. A impressão da equipe fica na vista Atenção, como rascunho.' : 'O bloco # EXAMES DE IMAGEM aparece aqui quando você colar o laudo.')) : (tcImgs.length && !hasTc() ? 'Imagens anexadas: toque em Analisar com IA.' : 'Cole o laudo da tomografia na aba Tomografias: os alertas aparecem aqui.'));
+  out.innerHTML = has ? html : '<p class="empty">' + esc(vazio) + '</p>';
+  const ex = !st0 && c.exames ? c.exames.length : 0;
+  cnt.textContent = has && tcWant === 'pr' ? (ex === 1 ? '1 exame' : ex > 1 ? ex + ' exames' : '') : '';
+  ptitle.textContent = (tcWant === 'pr' ? 'Para o prontuário' : 'O que me atentar') + (tcView === 'ia' && (tcIa || st0) ? ' (IA)' : '');
+  ph2.textContent = 'Avisos (fora do prontuário)';
+  pl.textContent = '';
+  const pts = st0 ? [] : c.pontos || [];
+  if (pts.length) for (const p of pts) { const li = document.createElement('li'); li.textContent = p; if (/^ATENÇÃO/.test(p)) li.className = 'warn'; pl.appendChild(li); }
+  else { const li = document.createElement('li'); li.className = 'none'; li.style.listStyle = 'none'; li.textContent = st0 ? 'Aguardando a resposta…' : (has ? 'Nenhum aviso.' : '—'); pl.appendChild(li); }
+  cb.disabled = cp.disabled = !has || st0;
+  seg.hidden = !(tcIa || tcCtrl);
+  for (const b of seg.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === tcView));
+  for (const b of tseg.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.t === tcWant));
+  vseg.hidden = true; tseg.hidden = false;
+  diaDot.hidden = !hasDia(); tcDot.hidden = !(hasTc() || tcImgs.length);
+  syncBtn();
+}
+function runTcLocal() {
+  try { tcLocal = PPC.tc(tcBox.value, { clinica: src.value + (hasDia() ? '\n' + dia.value : ''), resumo: tcClin.value, hoje }); }
+  catch (e) { tcLocal = { atencao: '', pront: '', pontos: ['Erro no modo local: ' + (e && e.message || e)], exames: [], vazio: true }; }
+  if (!tcLocal.vazio && src.value.trim()) tcLocal.pontos = ['Clínica: usei o prontuário da 1ª aba — confira se é do mesmo paciente.'].concat(tcLocal.pontos);
+}
+function dropTcIA() { if (tcCtrl) tcCtrl.abort(); tcIa = null; tcStreaming = ''; tcView = 'local'; }
+let tcTimer = 0;
+const tcChanged = () => { clearTimeout(tcTimer); tcTimer = setTimeout(() => { if (tcIa || tcCtrl) dropTcIA(); runTcLocal(); render(); say(''); }, 120); };
+/* texto copiado da versão sem IA: "=== EVOLUÇÃO DO DIA ===", "=== TOMOGRAFIAS ===" e "=== CLÍNICA DA TC ===" repartem o colado entre as abas */
+const MARKS = /^[ \t]*={3,}[ \t]*(EVOLU[ÇC][ÃA]O DO DIA|TOMOGRAFIAS|CL[ÍI]NICA DA TC)[ \t]*={3,}[ \t]*$/gim;
+function reparte(el) {
+  const v = el.value;
+  const ms = [...v.matchAll(MARKS)];
+  if (!ms.length) return null;
+  const corta = t => t.replace(/^\s*\n/, '').replace(/\s+$/, '');
+  const base = v.slice(0, ms[0].index).replace(/\s+$/, '');
+  const part = {};
+  ms.forEach((m, i) => { const k = /^EVOLU/i.test(m[1]) ? 'dia' : /^TOMO/i.test(m[1]) ? 'tc' : 'clin'; part[k] = corta(v.slice(m.index + m[0].length, i + 1 < ms.length ? ms[i + 1].index : undefined)); });
+  if (el === src) src.value = base; else { el.value = ''; if (base) src.value = base; }
+  if (part.dia != null) dia.value = part.dia;
+  if (part.tc != null) tcBox.value = part.tc;
+  if (part.clin != null) tcClin.value = part.clin;
+  return part;
+}
+tcBox.addEventListener('input', () => { if (reparte(tcBox)) { changed(); } tcChanged(); });
+tcClin.addEventListener('input', tcChanged);
+tseg.addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (!b) return; tcWant = b.dataset.t; render(); });
+
+/* imagens da TC (só onde a IA recebe imagem): o que aparece na miniatura é o que é enviado */
+async function tcPrep(file) {
+  let bmp = null;
+  try { bmp = await createImageBitmap(file); } catch (e) { bmp = null; }
+  if (!bmp) bmp = await new Promise((res, rej) => { const im = new Image(), u = URL.createObjectURL(file); im.onload = () => { URL.revokeObjectURL(u); res(im); }; im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('imagem')); }; im.src = u; });
+  const W = bmp.width || bmp.naturalWidth, Hh = bmp.height || bmp.naturalHeight;
+  if (!W || !Hh) throw new Error('imagem');
+  const k = Math.min(1, 1800 / Math.max(W, Hh));
+  const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(W * k)); cv.height = Math.max(1, Math.round(Hh * k));
+  const g = cv.getContext('2d'); g.drawImage(bmp, 0, 0, cv.width, cv.height);
+  if (tcTarja.checked) { g.fillStyle = '#000'; const w = Math.round(cv.width * 0.38), h = Math.round(cv.height * 0.16); g.fillRect(0, 0, w, h); g.fillRect(cv.width - w, 0, w, h); }
+  const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.9));
+  if (!blob) throw new Error('imagem');
+  const th = document.createElement('canvas'); th.width = th.height = 184;
+  const tg = th.getContext('2d'); tg.fillStyle = '#000'; tg.fillRect(0, 0, 184, 184);
+  const s = Math.min(184 / cv.width, 184 / cv.height), tw = cv.width * s, tH = cv.height * s;
+  tg.drawImage(cv, (184 - tw) / 2, (184 - tH) / 2, tw, tH);
+  return { blob, th };
+}
+function tcThumbsDraw() {
+  tcThumbs.textContent = '';
+  tcImgs.forEach((im, i) => {
+    const d = document.createElement('div'); d.className = 'thumb';
+    im.th.setAttribute('role', 'img'); im.th.setAttribute('aria-label', `Imagem ${i + 1}, como será enviada`);
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = '×'; b.setAttribute('aria-label', `Tirar a imagem ${i + 1}`);
+    b.addEventListener('click', () => { tcImgs.splice(i, 1); tcThumbsDraw(); if (tcIa || tcCtrl) dropTcIA(); render(); });
+    d.appendChild(im.th); d.appendChild(b); tcThumbs.appendChild(d);
+  });
+}
+/* fila: a análise só parte depois que as imagens (e a tarja) estiverem prontas */
+let tcPend = Promise.resolve();
+const tcFila = fn => { tcPend = tcPend.then(fn, fn); return tcPend; };
+function tcAddFiles(list) {
+  const files = [...(list || [])].filter(f => f && (/^image\//.test(f.type || '') || /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(f.name || '')));
+  if (!files.length) return;
+  if (!imgMax) { iast.textContent = 'Imagem só na versão com IA no Claude.'; return; }
+  if (tcIa || tcCtrl) dropTcIA();
+  iast.textContent = 'Preparando a imagem…';
+  return tcFila(async () => {
+    let falhou = 0, sobrou = 0;
+    for (const f of files) {
+      if (tcImgs.length >= imgMax) { sobrou++; continue; }
+      try { const r = await tcPrep(f); tcImgs.push({ file: f, blob: r.blob, th: r.th }); } catch (e) { falhou++; }
+    }
+    tcThumbsDraw();
+    iast.textContent = sobrou ? `Máximo de ${imgMax} imagens por análise: as demais ficaram de fora.` : falhou ? 'Não consegui abrir uma das imagens (tente print ou JPEG).' : (tcTarja.checked ? 'Imagem anexada com tarja nos cantos de cima. Confira na miniatura se nome e RH não aparecem.' : 'Imagem anexada sem tarja. Confira na miniatura se nome e RH não aparecem.');
+    render();
+  });
+}
+tcAdd.addEventListener('click', () => tcFile.click());
+tcFile.addEventListener('change', () => { const fs = [...tcFile.files]; tcFile.value = ''; tcAddFiles(fs); });
+tcTarja.addEventListener('change', () => {
+  if (tcIa || tcCtrl) dropTcIA();
+  for (const im of tcImgs) im.blob = null; // a imagem de antes não pode ser enviada com a tarja errada
+  if (tcImgs.length) iast.textContent = 'Refazendo as imagens…';
+  render();
+  tcFila(async () => {
+    for (const im of tcImgs) { try { const r = await tcPrep(im.file); im.blob = r.blob; im.th = r.th; } catch (e) { im.blob = null; } }
+    const antes = tcImgs.length; tcImgs = tcImgs.filter(im => im.blob);
+    tcThumbsDraw();
+    if (antes) iast.textContent = tcImgs.length < antes ? 'Não consegui refazer uma das imagens: ela saiu da lista.' : (tcTarja.checked ? 'Tarja aplicada. Confira na miniatura se nome e RH não aparecem.' : 'Tarja retirada. Confira na miniatura se nome e RH não aparecem.');
+    render();
+  });
+});
+panTc.addEventListener('paste', e => { const fs = e.clipboardData && e.clipboardData.files; if (fs && fs.length && [...fs].some(f => /^image\//.test(f.type || ''))) { e.preventDefault(); tcAddFiles(fs); } });
+panTc.addEventListener('dragover', e => { if (imgMax) e.preventDefault(); });
+panTc.addEventListener('drop', e => { if (!imgMax) return; e.preventDefault(); tcAddFiles(e.dataTransfer && e.dataTransfer.files); });
+
+/* IA: skill tomografias-cg com o laudo, a clínica e as imagens */
+function buildTcPrompt(laudo, clin, evol, res, nImg) {
+  const vistos = (tcLocal.exames || []).map(e => e.titulo + (e.data ? ' — ' + e.data : ' (sem data no texto)')).join('; ');
+  return [
+    'Aplique a skill abaixo (tomografias-cg) ao material que está no fim desta mensagem.',
+    '',
+    'CONTEXTO DE EXECUÇÃO — substitui a seção "7. Saída" da skill:',
+    '- Você está dentro de uma página que mostra o resultado e tem botões de copiar. Sem markdown, sem **, sem bloco de código, sem tabela.',
+    '- Responda somente neste formato, sem nenhum texto antes ou depois:',
+    '<<<ATENCAO>>>',
+    '(a análise em texto puro. Primeira linha: exame e data, como "TC DE ABDOME E PELVE COM CONTRASTE — 16/12/26". Depois, só as seções que tiverem conteúdo, cada uma com o título em maiúsculas sozinho na linha: ATENÇÃO, NÃO BATE / LACUNAS, CONFERIR, SEGUIMENTO, IMPRESSÃO DA EQUIPE (rascunho — conferir na estação). A linha "RESPOSTA: ..." vem logo depois da primeira. Itens de ATENÇÃO numerados com "1. "; os demais com "- ". Uma linha em branco entre seções. Última linha: "Pérola de prova: ...". Não escreva a seção PRONTUÁRIO: a página monta o bloco.)',
+    '<<<LAUDO>>>',
+    '(só quando o laudo veio em IMAGEM, como foto ou print do documento: a transcrição literal, palavra por palavra, começando pelo nome do exame e a data. Trecho ilegível não entra e é avisado nos PONTOS. Se o laudo veio em texto ou não há laudo, deixe vazio.)',
+    '<<<PONTOS>>>',
+    '(avisos fora da nota, um por linha começando com "- ": dado que faltou, limite da leitura, o que conferir no original; vazio se não houver)',
+    '<<<FIM>>>',
+    `- Data de hoje: ${hojeStr}.`,
+    '- Não calcule dia de pós-operatório nem dia de antibiótico: cite as datas como vieram.',
+    '- Nunca escreva medida, data, lado, grau ou valor de exame que não esteja no laudo ou na clínica abaixo. Os exemplos da skill são só formato: não copie dados deles.',
+    '- Não repita nome, RH, número de atendimento nem data de nascimento, mesmo que apareçam no material.',
+    nImg ? `- ${nImg === 1 ? 'Há 1 imagem anexada' : 'Há ' + nImg + ' imagens anexadas'}. Antes de usar, classifique cada uma: documento (foto ou print do laudo) ou imagem de TC. Imagem de TC segue o item 6 da skill: só achado grosseiro, marcado [imagem], sem medida e sem negativo, dizendo o que não é resolvível e o que não foi coberto. Tarjas pretas nos cantos cobrem a identificação: ignore-as.` : '- Não há imagem anexada: não escreva a seção IMPRESSÃO DA EQUIPE nem nada marcado [imagem].',
+    ...(!laudo && nImg ? ['- Não veio laudo em texto: se nenhuma imagem for o laudo, trate como exame sem laudo.'] : []),
+    ...(!(clin || evol || res) ? ['- Não veio clínica: faça a leitura e diga em CONFERIR, em uma linha, qual dado clínico mudaria a interpretação.'] : []),
+    '',
+    '=== SKILL tomografias-cg ===', strip(SKILL.tomografias), '=== FIM DA SKILL ===', '',
+    '=== CLÍNICA DO PACIENTE (prontuário colado) ===', clin || '(não veio)', '=== FIM ===', '',
+    ...(evol ? ['=== EVOLUÇÃO DE HOJE ===', evol, '=== FIM ===', ''] : []),
+    ...(res ? ['=== CLÍNICA EM UMA LINHA ===', res, '=== FIM ===', ''] : []),
+    ...(laudo && vistos ? ['=== EXAMES RECONHECIDOS PELA PÁGINA (título e data) ===', vistos, '=== FIM ===', ''] : []),
+    '=== LAUDO(S) EM TEXTO (sem as linhas de identificação) ===', laudo || (nImg ? '(não veio em texto; veja as imagens)' : '(vazio)'), '=== FIM ==='
+  ].join('\n');
+}
+function parseTc(t) {
+  t = String(t || '');
+  const iA = t.indexOf('<<<ATENCAO>>>'), iL = t.indexOf('<<<LAUDO>>>'), iP = t.indexOf('<<<PONTOS>>>'), iF = t.indexOf('<<<FIM>>>');
+  const prox = (de, ...xs) => { const c = xs.filter(x => x > de); return c.length ? Math.min(...c) : undefined; };
+  const limpa = x => x.replace(/\r/g, '').replace(/^\s*```[a-z]*\n?/i, '').replace(/\n?```\s*$/, '').replace(/\*\*/g, '').replace(/^\s*\n/, '').replace(/[ \t]+$/gm, '').replace(/\s+$/, '');
+  // sem o marcador de abertura, vale o que veio antes dos outros marcadores (a IA às vezes esquece o primeiro)
+  let at = iA >= 0 ? limpa(t.slice(iA + 13, prox(iA, iL, iP, iF))) : (/^\s*Thinking/i.test(t) ? '' : limpa(t.slice(0, prox(-1, iL, iP, iF))));
+  let la = iL >= 0 ? limpa(t.slice(iL + 11, prox(iL, iP, iF))) : '';
+  const pts = iP >= 0 ? t.slice(iP + 12, prox(iP, iF)) : '';
+  if (/^\(?\s*(?:vazio|sem laudo|não há laudo|nao ha laudo|laudo em texto)[^\n]*\)?\s*$/i.test(la)) la = '';
+  at = at.replace(/\n{3,}/g, '\n\n');
+  const pontos = pts.split('\n').map(x => x.replace(/^\s*[-•*]\s*/, '').trim()).filter(x => x && !/^\(?\s*vazio\s*\)?\.?$/i.test(x));
+  const PH = /\[\s*a confirmar\s*\]|\[\s*\?+\s*\]|\?{3,}/gi;
+  if (PH.test(at) || PH.test(la)) { at = at.replace(PH, '').replace(/[ \t]+$/gm, ''); la = la.replace(PH, '').replace(/[ \t]+$/gm, ''); pontos.push('A IA deixou marcador de pendência no texto; removi — confira a linha.'); }
+  return { atencao: at, laudo: la, pontos };
+}
+async function runTcIA() {
+  if (tcCtrl) { tcCtrl.abort(); return; }
+  await tcPend;
+  if (tcCtrl) return;
+  const bruto = tcBox.value.trim(), laudo = bruto ? (PPC.tcSemId(bruto) || bruto) : '', clin = src.value.trim(), evol = dia.value.trim(), res = tcClin.value.trim();
+  const imgs = tcImgs.map(x => x.blob).filter(Boolean).slice(0, imgMax || 0);
+  if (!laudo && !imgs.length) { iast.textContent = imgMax ? 'Cole o laudo ou anexe as imagens da TC primeiro.' : 'Cole o laudo da TC primeiro.'; return; }
+  if (!SKILL || !SKILL.tomografias || !sample) { iast.textContent = 'A análise com IA não está disponível nesta versão.'; return; }
+  tcCtrl = new AbortController();
+  const my = tcCtrl;
+  tcStreaming = ' '; tcView = 'ia'; tcWant = 'at';
+  const t0 = Date.now(), seg0 = () => Math.round((Date.now() - t0) / 1000);
+  let fase = imgs.length ? 'Lendo as imagens' : 'Cruzando laudo e clínica', tEscrita = 0;
+  iast.textContent = fase + '…';
+  render();
+  try { if (window.matchMedia && matchMedia('(max-width:700px)').matches) prev.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+  const relogio = setInterval(() => { if (my === tcCtrl) iast.textContent = `${fase}… ${seg0()} s`; }, 1000);
+  try {
+    // a análise de tomografia usa pelo menos o modelo padrão, mesmo com "Ultra-rápido" escolhido para as notas
+    const opts = { modelTier: nivel.value === 'complex' ? 'complex' : 'default', signal: my.signal, onText: ({ text: whole }) => {
+      if (my !== tcCtrl) return;
+      const pensando = /^\s*Thinking/i.test(whole || '');
+      if (!tEscrita && whole && !pensando) tEscrita = Date.now();
+      tcStreaming = parseTc(whole || '').atencao || ' ';
+      fase = pensando ? 'Pensando' : 'Escrevendo';
+      iast.textContent = `${fase}… ${seg0()} s`;
+      render();
+    } };
+    if (imgs.length) opts.images = imgs;
+    const r = await sample(buildTcPrompt(laudo, clin, evol, res, imgs.length), opts);
+    if (my !== tcCtrl) return;
+    const p = parseTc(r && r.text || '');
+    if (!p.atencao) throw { code: 'empty', message: 'resposta sem a análise' };
+    const pts = p.pontos.slice();
+    // prontuário: sempre do laudo literal (motor local); se o laudo veio em foto, da transcrição da IA
+    let pront = tcLocal.pront || '', exames = tcLocal.exames || [];
+    if (!laudo && p.laudo) {
+      try { const t = PPC.tc(p.laudo, { hoje }); pront = t.pront || ''; exames = t.exames || []; } catch (e) { pront = ''; }
+      if (pront) pts.unshift('Laudo transcrito de foto pela IA: confira com o original antes de colar.');
+    }
+    if (r && r.truncated) pts.push('A resposta da IA veio cortada: confira o fim.');
+    const bad = inventados(p.atencao.replace(/^\s*\d{1,2}[.)]\s/gm, ''), bruto, clin, evol, res, p.laudo || '', strip(SKILL.tomografias), hojeStr);
+    if (bad.length) {
+      const lista = [...new Set(bad.map(b => `${b.tipo} "${b.txt}"`))].slice(0, 8).join('; ');
+      pts.unshift(imgs.length ? `ATENÇÃO: há na análise o que não está no texto colado (${lista}). Se não veio de algo escrito na imagem, é erro: confira.` : `ATENÇÃO: a IA escreveu o que não está no laudo nem na clínica (${lista}). Está marcado em vermelho: confira antes de usar.`);
+    }
+    if (imgs.length) pts.unshift('Leitura de imagem por IA é rascunho, nunca laudo: confira na estação ou com a radiologia.');
+    if (clin) pts.unshift('Clínica: usei o prontuário da 1ª aba — confira se é do mesmo paciente.');
+    tcIa = { atencao: p.atencao, pront, exames, pontos: [...new Set(pts)], bad };
+    tcStreaming = ''; tcView = 'ia';
+    const tot = seg0(), ini = tEscrita ? Math.round((tEscrita - t0) / 1000) : null;
+    iast.textContent = `Pronto em ${tot} s${ini != null ? ` (começou a escrever em ${ini} s)` : ''}. Confira antes de usar.` + (nivel.value === 'ultra' ? ' A tomografia não usa o Ultra-rápido: foi no modelo padrão.' : '');
+  } catch (e) {
+    tcStreaming = '';
+    if (my.signal.aborted) { iast.textContent = 'Cancelado.'; if (!tcIa) tcView = 'local'; }
+    else if (e && e.code === 'not_granted') { iast.textContent = 'Sem permissão para usar o Claude nesta página.'; iarow.hidden = true; tcView = 'local'; }
+    else if (e && e.code === 'rate_limited') { iast.textContent = 'Limite de uso atingido. Tente de novo em instantes; o resultado local continua aqui.'; if (!tcIa) tcView = 'local'; }
+    else if (e && (e.code === 'images_unavailable' || e.code === 'image_rejected')) { iast.textContent = e.code === 'image_rejected' ? 'O Claude não aceitou uma das imagens (formato ou tamanho). Tire-a e tente de novo.' : 'Esta visualização não envia imagens ao Claude. Cole o laudo em texto.'; if (!tcIa) tcView = 'local'; }
+    else if (e && e.code === 'refused') { iast.textContent = 'O Claude recusou este material. O resultado local continua aqui.'; if (!tcIa) tcView = 'local'; }
+    else { iast.textContent = 'Não consegui analisar com IA' + (e && e.message ? ` (${e.message})` : '') + '. O resultado local continua aqui.'; if (!tcIa) tcView = 'local'; }
+  } finally { clearInterval(relogio); if (my === tcCtrl || my.signal.aborted) tcCtrl = null; render(); }
+}
+/*</tc-ui>*/
+iaBtn.addEventListener('click', () => (aba === 'tc' ? runTcIA() : runIA()));
 if (SKILL && window.claude && typeof window.claude.use === 'function') {
   window.claude.use('sample').then(s => {
     if (!s) return;
     sample = s; iarow.hidden = false;
-    hint.textContent = 'Local (na hora): reorganiza e formata sem enviar nada. IA (botão): aplica a skill inteira, reescreve HPMA e evolução e enxuga pelo foco cirúrgico.';
-    foot.textContent = 'Modo local: o texto não sai deste navegador e não é salvo. Modo IA: o texto vai para o Claude da sua conta, como numa conversa. Atalho: Ctrl+Enter copia com negrito.';
+    hints.nota = 'Local (na hora): reorganiza e formata sem enviar nada. IA (botão): aplica a skill inteira, reescreve HPMA e evolução e enxuga pelo foco cirúrgico.';
+    hints.tc = 'Local (na hora): separa o que o laudo cita, nega e não menciona. IA (botão): cruza com a clínica e, com imagem anexada, faz a impressão da equipe em rascunho. Leitura de imagem por IA nunca é laudo: confira na estação.';
+    syncBtn();
+    try { Promise.resolve(s.limits()).then(l => { const im = l && l.images; imgMax = im ? (im.maxCount || 0) : 0; tcImgRow.hidden = !(imgMax > 0 && SKILL.tomografias); }).catch(() => {}); } catch (e) {}
+    foot.textContent = 'Modo local: o texto não sai deste navegador e não é salvo. Modo IA: o texto e as imagens anexadas vão para o Claude da sua conta, como numa conversa. Atalho: Ctrl+Enter copia com negrito.';
   }).catch(() => {});
 }
 if (SKILL && /^https:\/\//.test(GH_URL)) { ghLink.href = GH_URL; ghLink.textContent = GH_URL.replace(/^https:\/\//, '').replace(/\/$/, ''); ghRow.hidden = false; }
 if (!SKILL && /^https:\/\//.test(AI_URL)) {
   iaLink.href = AI_URL; iaLink.hidden = false;
-  hint.textContent = 'Versão local: reorganiza e formata na hora, sem enviar o texto para lugar nenhum. Para reescrever HPMA e evolução, o botão abre a versão com IA no Claude com o texto já copiado.';
+  hints.nota = 'Versão local: reorganiza e formata na hora, sem enviar o texto para lugar nenhum. Para reescrever HPMA e evolução, o botão abre a versão com IA no Claude com o texto já copiado.';
+  hints.tc = 'Versão local: separa o que o laudo cita, nega e não menciona, sem enviar nada. Para cruzar com a clínica e ler as imagens da TC, o botão abre a versão com IA no Claude com o texto já copiado.';
+  syncBtn();
   iaLink.addEventListener('click', () => {
-    const t = src.value.trim() + (hasDia() ? '\n\n=== EVOLUÇÃO DO DIA ===\n' + dia.value.trim() : '');
+    const naTc = aba === 'tc';
+    const t = src.value.trim() + (hasDia() ? '\n\n=== EVOLUÇÃO DO DIA ===\n' + dia.value.trim() : '') + (naTc && hasTc() ? '\n\n=== TOMOGRAFIAS ===\n' + tcBox.value.trim() : '') + (naTc && tcClin.value.trim() ? '\n\n=== CLÍNICA DA TC ===\n' + tcClin.value.trim() : '');
     if (!t.trim()) { iast.textContent = 'Abrindo a versão com IA no Claude.'; return; }
-    const done = ok => { iast.textContent = ok ? (hasDia() ? 'Texto copiado. No Claude, cole na aba Prontuário (Ctrl+V): a evolução do dia vai sozinha para a aba dela. Depois toque em Atualizar evolução com IA.' : 'Texto copiado. No Claude, cole na caixa (Ctrl+V) e toque em Padronizar com IA.') : 'Abrindo a versão com IA: copie o texto daqui e cole lá.'; };
+    const done = ok => { iast.textContent = ok ? (naTc && (hasTc() || tcClin.value.trim()) ? 'Texto copiado. No Claude, cole na caixa (Ctrl+V): o laudo vai sozinho para a aba Tomografias. Lá você anexa as imagens e toca em Analisar com IA.' : hasDia() ? 'Texto copiado. No Claude, cole na aba Prontuário (Ctrl+V): a evolução do dia vai sozinha para a aba dela. Depois toque em Atualizar evolução com IA.' : 'Texto copiado. No Claude, cole na caixa (Ctrl+V) e toque em Padronizar com IA.') : 'Abrindo a versão com IA: copie o texto daqui e cole lá.'; };
     try { navigator.clipboard.writeText(t).then(() => done(true), () => done(false)); } catch (e) { done(false); }
   });
 }
 
+if (/^#(?:tc|tomografias?)$/i.test(location.hash)) setTab('tc'); else if (/^#(?:dia|evolucao)$/i.test(location.hash)) setTab('dia');
 if (!SKILL && window.parent !== window) document.addEventListener('keydown', e => { if (e.altKey && !e.ctrlKey && !e.metaKey && /^[1-9]$/.test(e.key)) { e.preventDefault(); try { window.parent.postMessage({ hubTab: +e.key }, location.origin); } catch (x) {} } });
 window.addEventListener('ppc-dict', () => { if (!streaming) runLocal(); });
 /* versão: o GitHub Pages deixa o navegador guardar a página por 10 min; confere se há uma mais nova e recarrega (só com os campos vazios) */
