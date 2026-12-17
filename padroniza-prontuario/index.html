@@ -73,8 +73,9 @@ mark.inv{background:#ffe1e1;color:#8b0000;border-bottom:2px solid #c62828;paddin
 textarea.mini{flex:none;height:62px}
 #tc{min-height:110px}
 #pan-tc{overflow-y:auto;overflow-x:hidden}
+@media(min-width:701px){#pan-tc{contain:size}}
 .tcimg{display:flex;flex-direction:column;gap:6px}
-.tcimg[hidden]{display:none}
+.tcimg[hidden],#tcVidRow[hidden],#tcCropLab[hidden]{display:none}
 .thumbs{display:flex;flex-wrap:wrap;gap:8px}
 .thumbs:empty{display:none}
 .thumb{position:relative;width:92px;height:92px;border:1px solid var(--rule);border-radius:8px;overflow:hidden;background:#000}
@@ -147,10 +148,11 @@ textarea{flex:none;height:40svh;font-size:16px}
 <textarea id="tc" spellcheck="false" autocomplete="off" autocapitalize="sentences" aria-label="Laudo da tomografia" aria-describedby="tcHelp"></textarea>
 <textarea id="tcClin" class="mini" rows="2" spellcheck="false" autocomplete="off" autocapitalize="sentences" aria-label="Clínica em uma linha (opcional)" placeholder="Clínica em uma linha (opcional): cirurgia e data, febre, FC, leucócitos, dreno, a dúvida"></textarea>
 <div class="tcimg" id="tcImgRow" hidden>
-<div class="inrow"><button type="button" class="sec" id="tcAdd">Anexar imagens da TC</button><label class="chk"><input type="checkbox" id="tcTarja" checked> Tarja nos cantos de cima</label></div>
-<input type="file" id="tcFile" accept="image/*" multiple hidden>
+<div class="inrow"><button type="button" class="sec" id="tcAdd">Anexar imagens ou vídeo da TC</button><label class="chk"><input type="checkbox" id="tcTarja" checked> Tarja nos cantos de cima</label></div>
+<input type="file" id="tcFile" accept="image/*,video/*" multiple hidden>
 <div class="thumbs" id="tcThumbs"></div>
-<p class="sample" id="tcImgHelp">Print ou foto dos cortes (ou do laudo em papel). A miniatura mostra o que será enviado: confira se nome e RH não aparecem.</p>
+<div class="inrow" id="tcVidRow" hidden><span class="sample" id="tcVidTxt" role="status"></span><label class="chk" id="tcCropLab"><input type="checkbox" id="tcCrop" checked> Recorte automático</label><button type="button" class="sec" id="tcVidDel">Tirar o vídeo</button></div>
+<p class="sample" id="tcImgHelp">Print ou foto dos cortes, foto do laudo em papel, ou a gravação da tela rolando a série (a página tira os quadros). A miniatura mostra o que será enviado: confira se nome e RH não aparecem.</p>
 </div>
 </div>
 <div class="acts">
@@ -3458,9 +3460,10 @@ const hasDia = () => !!dia.value.trim();
 let want = 'full';
 const tcBox = $('tc'), tcClin = $('tcClin'), tabTc = $('tab-tc'), panTc = $('pan-tc'), tcDot = $('tcDot'), tseg = $('tseg'), ph2 = $('ph2');
 const tcImgRow = $('tcImgRow'), tcAdd = $('tcAdd'), tcFile = $('tcFile'), tcTarja = $('tcTarja'), tcThumbs = $('tcThumbs');
+const tcVidRow = $('tcVidRow'), tcVidTxt = $('tcVidTxt'), tcCrop = $('tcCrop'), tcCropLab = $('tcCropLab'), tcVidDel = $('tcVidDel');
 let aba = 'base', tcLocal = { atencao: '', pront: '', pontos: [], exames: [], vazio: true }, tcIa = null, tcView = 'local', tcWant = 'at', tcStreaming = '', tcCtrl = null, tcImgs = [], imgMax = 0;
 const hints = { nota: hint.textContent, tc: 'Versão local: separa o que o laudo cita, o que nega e o que não menciona. Não interpreta nem cruza com a clínica.' };
-const AI_URL = 'https://claude.ai/artifact/X2Xkopkz4TfqWzqgFSkaVw', GH_URL = 'https://viniciosjacinto-cmyk.github.io/Marcosveanholi/padroniza-prontuario/', HUB_URL = '../ferramentas/', BUILD = '20261216-2238';
+const AI_URL = 'https://claude.ai/artifact/X2Xkopkz4TfqWzqgFSkaVw', GH_URL = 'https://viniciosjacinto-cmyk.github.io/Marcosveanholi/padroniza-prontuario/', HUB_URL = '../ferramentas/', BUILD = '20261216-2311';
 if (HUB_URL && !/__HUB/.test(HUB_URL) && !document.documentElement.classList.contains('embed')) $('hubLink').hidden = false;
 const iaLink = $('iaLink'), ghRow = $('ghRow'), ghLink = $('ghLink');
 let SKILL = null;
@@ -3550,7 +3553,7 @@ for (const k of ORDEM) TABS[k][0].addEventListener('keydown', e => { if (e.key =
 vseg.addEventListener('click', e => { const b = e.target.closest('button[data-w]'); if (!b) return; want = b.dataset.w; render(); });
 tipo.addEventListener('change', () => { try { localStorage.setItem('ppc-tipo', tipo.value); } catch (e) {} if (ia) dropIA(); runLocal(); });
 nivel.addEventListener('change', () => { try { localStorage.setItem('ppc-nivel', nivel.value); } catch (e) {} });
-lim.addEventListener('click', () => { src.value = ''; dia.value = ''; leito.value = ''; manter.checked = false; want = 'full'; tcBox.value = ''; tcClin.value = ''; tcImgs = []; tcThumbsDraw(); tcWant = 'at'; dropTcIA(); dropIA(); runLocal(); say(''); iast.textContent = ''; if (aba === 'tc') tcBox.focus(); else { setTab('base'); src.focus(); } });
+lim.addEventListener('click', () => { src.value = ''; dia.value = ''; leito.value = ''; manter.checked = false; want = 'full'; tcBox.value = ''; tcClin.value = ''; tcImgs = []; tcVid = null; tcThumbsDraw(); tcWant = 'at'; dropTcIA(); dropIA(); runLocal(); say(''); iast.textContent = ''; if (aba === 'tc') tcBox.focus(); else { setTab('base'); src.focus(); } });
 seg.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; if (aba === 'tc') tcView = b.dataset.v; else view = b.dataset.v; render(); });
 
 /* copiar */
@@ -3857,6 +3860,7 @@ function syncBtn() {
   iaBtn.textContent = run ? 'Cancelar' : (aba === 'tc' ? 'Analisar com IA' : (hasDia() ? 'Atualizar evolução com IA' : 'Padronizar com IA'));
   iaBtn.classList.toggle('pri', !run); iaBtn.classList.toggle('sec', !!run);
   iaLink.textContent = aba === 'tc' ? 'Analisar com IA no Claude' : 'Padronizar com IA no Claude';
+  if (!SKILL && /^https:\/\//.test(AI_URL)) iaLink.href = AI_URL + (aba === 'tc' ? '#tc' : '');
   hint.textContent = aba === 'tc' ? hints.tc : hints.nota;
 }
 /* vista Atenção: primeira linha e títulos em negrito; o resto é texto como veio */
@@ -3933,76 +3937,244 @@ tcBox.addEventListener('input', () => { if (reparte(tcBox)) { changed(); } tcCha
 tcClin.addEventListener('input', tcChanged);
 tseg.addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (!b) return; tcWant = b.dataset.t; render(); });
 
-/* imagens da TC (só onde a IA recebe imagem): o que aparece na miniatura é o que é enviado */
+/* imagens e vídeo da TC (só onde a IA recebe imagem): o que aparece na miniatura é o que é enviado */
+const TARJA_L = 0.38, TARJA_A = 0.16;
+async function tcAbre(f) { // File ou Blob -> algo que o canvas desenha
+  try { return await createImageBitmap(f); } catch (e) {}
+  return await new Promise((res, rej) => { const im = new Image(), u = URL.createObjectURL(f); im.onload = () => { URL.revokeObjectURL(u); res(im); }; im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('imagem')); }; im.src = u; });
+}
+function tcMini(cv) {
+  const th = document.createElement('canvas'); th.width = th.height = 184;
+  const tg = th.getContext('2d'); tg.fillStyle = '#000'; tg.fillRect(0, 0, 184, 184);
+  const s = Math.min(184 / cv.width, 184 / cv.height), tw = cv.width * s, tH = cv.height * s;
+  tg.drawImage(cv, (184 - tw) / 2, (184 - tH) / 2, tw, tH);
+  return th;
+}
 async function tcPrep(file) {
-  let bmp = null;
-  try { bmp = await createImageBitmap(file); } catch (e) { bmp = null; }
-  if (!bmp) bmp = await new Promise((res, rej) => { const im = new Image(), u = URL.createObjectURL(file); im.onload = () => { URL.revokeObjectURL(u); res(im); }; im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('imagem')); }; im.src = u; });
+  const bmp = await tcAbre(file);
   const W = bmp.width || bmp.naturalWidth, Hh = bmp.height || bmp.naturalHeight;
   if (!W || !Hh) throw new Error('imagem');
   const k = Math.min(1, 1800 / Math.max(W, Hh));
   const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(W * k)); cv.height = Math.max(1, Math.round(Hh * k));
   const g = cv.getContext('2d'); g.drawImage(bmp, 0, 0, cv.width, cv.height);
-  if (tcTarja.checked) { g.fillStyle = '#000'; const w = Math.round(cv.width * 0.38), h = Math.round(cv.height * 0.16); g.fillRect(0, 0, w, h); g.fillRect(cv.width - w, 0, w, h); }
+  if (tcTarja.checked) { g.fillStyle = '#000'; const w = Math.round(cv.width * TARJA_L), h = Math.round(cv.height * TARJA_A); g.fillRect(0, 0, w, h); g.fillRect(cv.width - w, 0, w, h); }
   const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.9));
   if (!blob) throw new Error('imagem');
-  const th = document.createElement('canvas'); th.width = th.height = 184;
-  const tg = th.getContext('2d'); tg.fillStyle = '#000'; tg.fillRect(0, 0, 184, 184);
-  const s = Math.min(184 / cv.width, 184 / cv.height), tw = cv.width * s, tH = cv.height * s;
-  tg.drawImage(cv, (184 - tw) / 2, (184 - tH) / 2, tw, tH);
-  return { blob, th };
+  return { blob, th: tcMini(cv) };
 }
+
+/* vídeo: quadros da gravação -> os que mudam -> recorte da área que rola -> mosaicos 2x2 numerados */
+let tcVid = null; // { dur, W, H, sw, sh, frames: [{t, blob, sig}], crop, usaCrop, nQ, nM }
+const tcTempo = t => { t = Math.max(0, Math.round(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+const tcSeek = (v, t) => new Promise((res, rej) => {
+  let fim = false;
+  const ok = () => { if (fim) return; fim = true; clearTimeout(to); v.removeEventListener('seeked', ok); res(); };
+  const to = setTimeout(() => { if (fim) return; fim = true; v.removeEventListener('seeked', ok); rej(new Error('seek')); }, 8000);
+  v.addEventListener('seeked', ok);
+  try { v.currentTime = t; } catch (e) { clearTimeout(to); fim = true; v.removeEventListener('seeked', ok); rej(e); }
+});
+async function tcLerVideo(file, prog) {
+  const url = URL.createObjectURL(file);
+  const v = document.createElement('video');
+  v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto';
+  v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
+  document.body.appendChild(v);
+  try {
+    await new Promise((res, rej) => {
+      const to = setTimeout(() => rej(new Error('tempo')), 25000);
+      v.addEventListener('loadedmetadata', () => { clearTimeout(to); res(); }, { once: true });
+      v.addEventListener('error', () => { clearTimeout(to); rej(new Error('formato')); }, { once: true });
+      v.src = url; v.load();
+    });
+    // o iPhone só entrega quadro ao canvas depois que o vídeo "tocou" uma vez
+    try { await Promise.race([v.play(), new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
+    try { v.pause(); } catch (e) {}
+    let dur = v.duration;
+    if (!isFinite(dur) || !(dur > 0)) { try { await tcSeek(v, 1e7); dur = isFinite(v.duration) ? v.duration : v.currentTime; } catch (e) {} }
+    if (!isFinite(dur) || !(dur > 0.2)) throw new Error('duracao');
+    const VW = v.videoWidth, VH = v.videoHeight;
+    if (!VW || !VH) throw new Error('formato');
+    const k = Math.min(1, 1600 / Math.max(VW, VH));
+    const W = Math.max(2, Math.round(VW * k)), H = Math.max(2, Math.round(VH * k));
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d');
+    const sw = 64, sh = Math.max(8, Math.round(64 * H / W));
+    const sc = document.createElement('canvas'); sc.width = sw; sc.height = sh;
+    const sg = sc.getContext('2d', { willReadFrequently: true });
+    const K = Math.max(8, Math.min(72, Math.round(dur * 3)));
+    const frames = [];
+    for (let i = 0; i < K; i++) {
+      const t = Math.max(0.01, Math.min(dur - 0.05, (i + 0.5) / K * dur));
+      await tcSeek(v, t);
+      g.drawImage(v, 0, 0, W, H);
+      sg.drawImage(cv, 0, 0, sw, sh);
+      const d = sg.getImageData(0, 0, sw, sh).data, sig = new Uint8Array(sw * sh);
+      for (let p = 0, q = 0; p < d.length; p += 4, q++) sig[q] = (d[p] * 3 + d[p + 1] * 6 + d[p + 2]) / 10;
+      const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.86));
+      if (!blob) throw new Error('quadro');
+      frames.push({ t, blob, sig });
+      if (prog) prog((i + 1) / K);
+    }
+    // alguns aparelhos entregam quadro preto em vez da imagem: melhor avisar do que mandar mosaico vazio
+    if (!frames.some(f => { let t = 0; for (const x of f.sig) t += x; return t / f.sig.length > 4; })) throw new Error('preto');
+    return { dur, W, H, sw, sh, frames, crop: null, usaCrop: true, nQ: 0, nM: 0 };
+  } finally { try { v.removeAttribute('src'); v.load(); } catch (e) {} v.remove(); URL.revokeObjectURL(url); }
+}
+/* a área que muda de um quadro para o outro é a imagem sendo rolada; o que fica parado é a moldura do programa */
+function tcRecorte(vd) {
+  const { frames, sw, sh } = vd, n = sw * sh, K = frames.length;
+  if (K < 4) return null;
+  const media = new Float32Array(n), dev = new Float32Array(n);
+  for (const f of frames) for (let i = 0; i < n; i++) media[i] += f.sig[i];
+  for (let i = 0; i < n; i++) media[i] /= K;
+  for (const f of frames) for (let i = 0; i < n; i++) dev[i] += Math.abs(f.sig[i] - media[i]);
+  for (let i = 0; i < n; i++) dev[i] /= K;
+  const ord = Float32Array.from(dev).sort(), p90 = ord[Math.floor(n * 0.9)];
+  if (p90 < 3) return null;
+  const thr = Math.max(3, p90 * 0.3);
+  const lin = [], col = [];
+  for (let y = 0; y < sh; y++) { let c = 0; for (let x = 0; x < sw; x++) if (dev[y * sw + x] > thr) c++; lin.push(c / sw); }
+  for (let x = 0; x < sw; x++) { let c = 0; for (let y = 0; y < sh; y++) if (dev[y * sw + x] > thr) c++; col.push(c / sh); }
+  const faixa = (a, min) => { let best = null, s = -1; for (let i = 0; i <= a.length; i++) { const on = i < a.length && a[i] >= min; if (on && s < 0) s = i; if (!on && s >= 0) { if (!best || i - s > best[1] - best[0]) best = [s, i]; s = -1; } } return best; };
+  const ry = faixa(lin, 0.12), rx = faixa(col, 0.12);
+  if (!ry || !rx) return null;
+  const m = 0.015;
+  const x0 = Math.max(0, rx[0] / sw - m), x1 = Math.min(1, rx[1] / sw + m), y0 = Math.max(0, ry[0] / sh - m), y1 = Math.min(1, ry[1] / sh + m);
+  const area = (x1 - x0) * (y1 - y0);
+  if (area > 0.9 || area < 0.06 || x1 - x0 < 0.2 || y1 - y0 < 0.2) return null;
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+/* N quadros espaçados pela mudança da imagem: onde a rolagem parou, não gasta quadro repetido */
+function tcEscolhe(vd, N) {
+  const { frames, sw, sh } = vd, K = frames.length, c = vd.usaCrop && vd.crop ? vd.crop : null;
+  N = Math.max(1, Math.min(N, K));
+  const x0 = c ? Math.floor(c.x * sw) : 0, x1 = c ? Math.ceil((c.x + c.w) * sw) : sw, y0 = c ? Math.floor(c.y * sh) : 0, y1 = c ? Math.ceil((c.y + c.h) * sh) : sh;
+  const acc = [0];
+  for (let i = 1; i < K; i++) { let s = 0, q = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { s += Math.abs(frames[i].sig[y * sw + x] - frames[i - 1].sig[y * sw + x]); q++; } acc.push(acc[i - 1] + s / Math.max(1, q)); }
+  const total = acc[K - 1], pick = new Set();
+  if (total < 1) for (let j = 0; j < N; j++) pick.add(Math.min(K - 1, Math.floor((j + 0.5) / N * K)));
+  else for (let j = 0; j < N; j++) { const alvo = (j + 0.5) / N * total; let b = 0; for (let i = 1; i < K; i++) if (Math.abs(acc[i] - alvo) < Math.abs(acc[b] - alvo)) b = i; pick.add(b); }
+  return [...pick].sort((a, b) => a - b);
+}
+async function tcMosaicos(vd, idxs) {
+  const c = vd.usaCrop && vd.crop ? vd.crop : { x: 0, y: 0, w: 1, h: 1 };
+  const asp = (c.w * vd.W) / (c.h * vd.H);
+  const tw = Math.max(160, Math.round(Math.sqrt(1100000 / 4 * asp))), th = Math.max(120, Math.round(tw / asp)), cap = 22;
+  const out = [];
+  for (let m = 0; m * 4 < idxs.length; m++) {
+    const cv = document.createElement('canvas'); cv.width = tw * 2; cv.height = (th + cap) * 2;
+    const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height);
+    for (let k = 0; k < 4 && m * 4 + k < idxs.length; k++) {
+      const n = m * 4 + k, f = vd.frames[idxs[n]], bm = await tcAbre(f.blob);
+      const bw = bm.width || bm.naturalWidth, bh = bm.height || bm.naturalHeight, ox = (k % 2) * tw, oy = (k >> 1) * (th + cap);
+      g.drawImage(bm, c.x * bw, c.y * bh, c.w * bw, c.h * bh, ox, oy, tw, th);
+      if (bm.close) bm.close();
+      if (tcTarja.checked) { g.fillStyle = '#000'; const w = Math.round(tw * TARJA_L), h = Math.round(th * TARJA_A); g.fillRect(ox, oy, w, h); g.fillRect(ox + tw - w, oy, w, h); }
+      g.fillStyle = '#101010'; g.fillRect(ox, oy + th, tw, cap);
+      g.fillStyle = '#fff'; g.font = '600 15px Arial, Helvetica, sans-serif'; g.textBaseline = 'middle';
+      g.fillText(`Q${String(n + 1).padStart(2, '0')} · ${tcTempo(f.t)}`, ox + 8, oy + th + cap / 2 + 1);
+    }
+    const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92));
+    if (!blob) throw new Error('mosaico');
+    out.push({ kind: 'mos', blob, th: tcMini(cv) });
+  }
+  return out;
+}
+/* refaz os mosaicos com as vagas que sobram depois das imagens avulsas (chamar dentro da fila) */
+async function tcMontar() {
+  tcImgs = tcImgs.filter(x => x.kind !== 'mos');
+  if (!tcVid) return;
+  const vagas = Math.max(0, imgMax - tcImgs.length);
+  tcVid.nQ = 0; tcVid.nM = 0;
+  if (!vagas) return;
+  const idxs = tcEscolhe(tcVid, Math.min(48, vagas * 4));
+  const mos = await tcMosaicos(tcVid, idxs);
+  tcVid.nQ = idxs.length; tcVid.nM = mos.length;
+  tcImgs = tcImgs.concat(mos);
+}
+const tcAvulsas = () => tcImgs.filter(x => x.kind !== 'mos');
 function tcThumbsDraw() {
   tcThumbs.textContent = '';
-  tcImgs.forEach((im, i) => {
+  let nI = 0, nM = 0;
+  for (const im of tcImgs) {
     const d = document.createElement('div'); d.className = 'thumb';
-    im.th.setAttribute('role', 'img'); im.th.setAttribute('aria-label', `Imagem ${i + 1}, como será enviada`);
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = '×'; b.setAttribute('aria-label', `Tirar a imagem ${i + 1}`);
-    b.addEventListener('click', () => { tcImgs.splice(i, 1); tcThumbsDraw(); if (tcIa || tcCtrl) dropTcIA(); render(); });
-    d.appendChild(im.th); d.appendChild(b); tcThumbs.appendChild(d);
-  });
+    im.th.setAttribute('role', 'img');
+    if (im.kind === 'mos') { im.th.setAttribute('aria-label', `Mosaico ${++nM} do vídeo, como será enviado`); d.appendChild(im.th); }
+    else {
+      const k = ++nI;
+      im.th.setAttribute('aria-label', `Imagem ${k}, como será enviada`);
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = '×'; b.setAttribute('aria-label', `Tirar a imagem ${k}`);
+      b.addEventListener('click', () => { if (tcIa || tcCtrl) dropTcIA(); tcImgs = tcImgs.filter(x => x !== im); tcThumbsDraw(); render(); if (tcVid) tcFila(async () => { try { await tcMontar(); } catch (e) {} tcThumbsDraw(); render(); }); });
+      d.appendChild(im.th); d.appendChild(b);
+    }
+    tcThumbs.appendChild(d);
+  }
+  tcVidRow.hidden = !tcVid;
+  if (tcVid) {
+    tcVidTxt.textContent = tcVid.nM ? `Vídeo de ${tcTempo(tcVid.dur)}: ${tcVid.nQ} quadros em ${tcVid.nM} ${tcVid.nM === 1 ? 'mosaico' : 'mosaicos'}${tcVid.crop && tcVid.usaCrop ? ', recortados na área que rola' : ''}.` : 'Vídeo sem vaga: tire uma imagem para ele entrar.';
+    tcCropLab.hidden = !tcVid.crop; tcCrop.checked = !!tcVid.usaCrop;
+  }
 }
-/* fila: a análise só parte depois que as imagens (e a tarja) estiverem prontas */
+/* fila: a análise só parte depois que as imagens, o vídeo e a tarja estiverem prontos */
 let tcPend = Promise.resolve();
 const tcFila = fn => { tcPend = tcPend.then(fn, fn); return tcPend; };
+const ehVideo = f => /^video\//.test(f.type || '') || /\.(mov|mp4|m4v|webm|avi|mkv)$/i.test(f.name || '');
+const ehImagem = f => /^image\//.test(f.type || '') || /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(f.name || '');
+const AVISO_ID = ' Confira na miniatura se nome e RH não aparecem.';
 function tcAddFiles(list) {
-  const files = [...(list || [])].filter(f => f && (/^image\//.test(f.type || '') || /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(f.name || '')));
-  if (!files.length) return;
-  if (!imgMax) { iast.textContent = 'Imagem só na versão com IA no Claude.'; return; }
+  const todos = [...(list || [])].filter(Boolean);
+  const video = todos.find(ehVideo), files = todos.filter(f => !ehVideo(f) && ehImagem(f));
+  if (!video && !files.length) return;
+  if (!imgMax) { iast.textContent = 'Imagem e vídeo só na versão com IA no Claude.'; return; }
   if (tcIa || tcCtrl) dropTcIA();
-  iast.textContent = 'Preparando a imagem…';
+  iast.textContent = video ? 'Lendo o vídeo…' : 'Preparando a imagem…';
   return tcFila(async () => {
-    let falhou = 0, sobrou = 0;
+    let falhou = 0, sobrou = 0, erroVideo = '';
+    const teto = imgMax - (video || tcVid ? 1 : 0); // o vídeo precisa de pelo menos uma vaga
     for (const f of files) {
-      if (tcImgs.length >= imgMax) { sobrou++; continue; }
-      try { const r = await tcPrep(f); tcImgs.push({ file: f, blob: r.blob, th: r.th }); } catch (e) { falhou++; }
+      if (tcAvulsas().length >= teto) { sobrou++; continue; }
+      try { const r = await tcPrep(f); tcImgs = tcAvulsas().concat([{ kind: 'img', file: f, blob: r.blob, th: r.th }], tcImgs.filter(x => x.kind === 'mos')); } catch (e) { falhou++; }
     }
+    if (video) {
+      try {
+        const vd = await tcLerVideo(video, p => { iast.textContent = `Lendo o vídeo… ${Math.round(p * 100)}%`; });
+        vd.crop = tcRecorte(vd);
+        tcVid = vd;
+      } catch (e) { erroVideo = e && e.message === 'preto' ? 'Este aparelho não entregou os quadros do vídeo (vieram pretos). Abra no computador ou mande prints dos cortes.' : 'Não consegui ler este vídeo aqui (formato ou navegador). Tente MP4 ou MOV, ou mande prints dos cortes.'; }
+    }
+    if (tcVid) { try { await tcMontar(); } catch (e) { tcVid = null; tcImgs = tcAvulsas(); erroVideo = erroVideo || 'Não consegui montar os quadros do vídeo.'; } }
     tcThumbsDraw();
-    iast.textContent = sobrou ? `Máximo de ${imgMax} imagens por análise: as demais ficaram de fora.` : falhou ? 'Não consegui abrir uma das imagens (tente print ou JPEG).' : (tcTarja.checked ? 'Imagem anexada com tarja nos cantos de cima. Confira na miniatura se nome e RH não aparecem.' : 'Imagem anexada sem tarja. Confira na miniatura se nome e RH não aparecem.');
+    iast.textContent = erroVideo || (sobrou ? `Máximo de ${imgMax} imagens por análise${tcVid ? ' (o vídeo ocupa pelo menos uma)' : ''}: as demais ficaram de fora.` : falhou ? 'Não consegui abrir uma das imagens (tente print ou JPEG).' : video ? `Vídeo pronto: ${tcVid.nQ} quadros${tcTarja.checked ? ', com tarja nos cantos de cima' : ', sem tarja'}.` + AVISO_ID : (tcTarja.checked ? 'Imagem anexada com tarja nos cantos de cima.' : 'Imagem anexada sem tarja.') + AVISO_ID);
     render();
   });
 }
 tcAdd.addEventListener('click', () => tcFile.click());
 tcFile.addEventListener('change', () => { const fs = [...tcFile.files]; tcFile.value = ''; tcAddFiles(fs); });
-tcTarja.addEventListener('change', () => {
+function tcRefaz(msgOk) {
   if (tcIa || tcCtrl) dropTcIA();
-  for (const im of tcImgs) im.blob = null; // a imagem de antes não pode ser enviada com a tarja errada
+  for (const im of tcImgs) im.blob = null; // o que foi montado antes não pode ser enviado com a tarja ou o recorte errados
   if (tcImgs.length) iast.textContent = 'Refazendo as imagens…';
   render();
   tcFila(async () => {
-    for (const im of tcImgs) { try { const r = await tcPrep(im.file); im.blob = r.blob; im.th = r.th; } catch (e) { im.blob = null; } }
-    const antes = tcImgs.length; tcImgs = tcImgs.filter(im => im.blob);
+    const antes = tcAvulsas().length;
+    for (const im of tcAvulsas()) { try { const r = await tcPrep(im.file); im.blob = r.blob; im.th = r.th; } catch (e) { im.blob = null; } }
+    tcImgs = tcImgs.filter(im => im.kind === 'mos' || im.blob);
+    const perdeu = tcAvulsas().length < antes;
+    if (tcVid) { try { await tcMontar(); } catch (e) { tcVid = null; tcImgs = tcAvulsas(); } } else tcImgs = tcAvulsas();
     tcThumbsDraw();
-    if (antes) iast.textContent = tcImgs.length < antes ? 'Não consegui refazer uma das imagens: ela saiu da lista.' : (tcTarja.checked ? 'Tarja aplicada. Confira na miniatura se nome e RH não aparecem.' : 'Tarja retirada. Confira na miniatura se nome e RH não aparecem.');
+    if (antes || tcVid) iast.textContent = perdeu ? 'Não consegui refazer uma das imagens: ela saiu da lista.' : msgOk() + AVISO_ID;
     render();
   });
-});
-panTc.addEventListener('paste', e => { const fs = e.clipboardData && e.clipboardData.files; if (fs && fs.length && [...fs].some(f => /^image\//.test(f.type || ''))) { e.preventDefault(); tcAddFiles(fs); } });
+}
+tcTarja.addEventListener('change', () => tcRefaz(() => tcTarja.checked ? 'Tarja aplicada.' : 'Tarja retirada.'));
+tcCrop.addEventListener('change', () => { if (!tcVid) return; tcVid.usaCrop = tcCrop.checked; tcRefaz(() => tcCrop.checked ? 'Quadros recortados na área que rola.' : 'Quadros inteiros, sem recorte.'); });
+tcVidDel.addEventListener('click', () => { if (tcIa || tcCtrl) dropTcIA(); tcFila(async () => { tcVid = null; tcImgs = tcAvulsas(); tcThumbsDraw(); iast.textContent = 'Vídeo retirado.'; render(); }); });
+panTc.addEventListener('paste', e => { const fs = e.clipboardData && e.clipboardData.files; if (fs && fs.length && [...fs].some(f => ehImagem(f) || ehVideo(f))) { e.preventDefault(); tcAddFiles(fs); } });
 panTc.addEventListener('dragover', e => { if (imgMax) e.preventDefault(); });
 panTc.addEventListener('drop', e => { if (!imgMax) return; e.preventDefault(); tcAddFiles(e.dataTransfer && e.dataTransfer.files); });
 
 /* IA: skill tomografias-cg com o laudo, a clínica e as imagens */
-function buildTcPrompt(laudo, clin, evol, res, nImg) {
+function buildTcPrompt(laudo, clin, evol, res, nImg, vid) {
   const vistos = (tcLocal.exames || []).map(e => e.titulo + (e.data ? ' — ' + e.data : ' (sem data no texto)')).join('; ');
   return [
     'Aplique a skill abaixo (tomografias-cg) ao material que está no fim desta mensagem.',
@@ -4022,6 +4194,7 @@ function buildTcPrompt(laudo, clin, evol, res, nImg) {
     '- Nunca escreva medida, data, lado, grau ou valor de exame que não esteja no laudo ou na clínica abaixo. Os exemplos da skill são só formato: não copie dados deles.',
     '- Não repita nome, RH, número de atendimento nem data de nascimento, mesmo que apareçam no material.',
     nImg ? `- ${nImg === 1 ? 'Há 1 imagem anexada' : 'Há ' + nImg + ' imagens anexadas'}. Antes de usar, classifique cada uma: documento (foto ou print do laudo) ou imagem de TC. Imagem de TC segue o item 6 da skill: só achado grosseiro, marcado [imagem], sem medida e sem negativo, dizendo o que não é resolvível e o que não foi coberto. Tarjas pretas nos cantos cobrem a identificação: ignore-as.` : '- Não há imagem anexada: não escreva a seção IMPRESSÃO DA EQUIPE nem nada marcado [imagem].',
+    ...(vid ? [`- ${nImg - vid.nM ? (nImg - vid.nM === 1 ? 'A primeira imagem é avulsa' : 'As ' + (nImg - vid.nM) + ' primeiras imagens são avulsas') + '; ' + (vid.nM === 1 ? 'a última é um mosaico' : 'as ' + vid.nM + ' últimas são mosaicos') : (vid.nM === 1 ? 'A imagem é um mosaico' : 'As ' + vid.nM + ' imagens são mosaicos')} 2×2 com ${vid.nQ} quadros tirados, em ordem, de uma gravação de ${tcTempo(vid.dur)} da tela da tomografia sendo rolada. Leia cada mosaico da esquerda para a direita e de cima para baixo; a faixa abaixo de cada quadro traz o número (Q01, Q02…) e o tempo no vídeo. Quadros vizinhos são cortes próximos: um achado só entra se aparecer em pelo menos dois quadros vizinhos ou for inequívoco em um, e sempre com os quadros citados (ex.: Q07–Q09). Entre um quadro e o seguinte há cortes que você não viu: o que não apareceu é "não coberto", nunca ausente. Quadro que não for imagem de TC (menu, lista de séries, texto) não conta como corte. Na IMPRESSÃO DA EQUIPE, a primeira linha diz quantos quadros vieram, o plano e a região que eles cobrem.`] : []),
     ...(!laudo && nImg ? ['- Não veio laudo em texto: se nenhuma imagem for o laudo, trate como exame sem laudo.'] : []),
     ...(!(clin || evol || res) ? ['- Não veio clínica: faça a leitura e diga em CONFERIR, em uma linha, qual dado clínico mudaria a interpretação.'] : []),
     '',
@@ -4055,13 +4228,15 @@ async function runTcIA() {
   if (tcCtrl) return;
   const bruto = tcBox.value.trim(), laudo = bruto ? (PPC.tcSemId(bruto) || bruto) : '', clin = src.value.trim(), evol = dia.value.trim(), res = tcClin.value.trim();
   const imgs = tcImgs.map(x => x.blob).filter(Boolean).slice(0, imgMax || 0);
-  if (!laudo && !imgs.length) { iast.textContent = imgMax ? 'Cole o laudo ou anexe as imagens da TC primeiro.' : 'Cole o laudo da TC primeiro.'; return; }
+  const vid = tcVid && tcVid.nM ? { nM: tcImgs.filter(x => x.kind === 'mos' && x.blob).length, nQ: tcVid.nQ, dur: tcVid.dur } : null;
+  if (vid && !vid.nM) { iast.textContent = 'Os quadros do vídeo não ficaram prontos: anexe o vídeo de novo.'; return; }
+  if (!laudo && !imgs.length) { iast.textContent = imgMax ? 'Cole o laudo ou anexe imagens ou vídeo da TC primeiro.' : 'Cole o laudo da TC primeiro.'; return; }
   if (!SKILL || !SKILL.tomografias || !sample) { iast.textContent = 'A análise com IA não está disponível nesta versão.'; return; }
   tcCtrl = new AbortController();
   const my = tcCtrl;
   tcStreaming = ' '; tcView = 'ia'; tcWant = 'at';
   const t0 = Date.now(), seg0 = () => Math.round((Date.now() - t0) / 1000);
-  let fase = imgs.length ? 'Lendo as imagens' : 'Cruzando laudo e clínica', tEscrita = 0;
+  let fase = vid ? 'Lendo os quadros do vídeo' : imgs.length ? 'Lendo as imagens' : 'Cruzando laudo e clínica', tEscrita = 0;
   iast.textContent = fase + '…';
   render();
   try { if (window.matchMedia && matchMedia('(max-width:700px)').matches) prev.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
@@ -4078,7 +4253,7 @@ async function runTcIA() {
       render();
     } };
     if (imgs.length) opts.images = imgs;
-    const r = await sample(buildTcPrompt(laudo, clin, evol, res, imgs.length), opts);
+    const r = await sample(buildTcPrompt(laudo, clin, evol, res, imgs.length, vid), opts);
     if (my !== tcCtrl) return;
     const p = parseTc(r && r.text || '');
     if (!p.atencao) throw { code: 'empty', message: 'resposta sem a análise' };
@@ -4090,11 +4265,12 @@ async function runTcIA() {
       if (pront) pts.unshift('Laudo transcrito de foto pela IA: confira com o original antes de colar.');
     }
     if (r && r.truncated) pts.push('A resposta da IA veio cortada: confira o fim.');
-    const bad = inventados(p.atencao.replace(/^\s*\d{1,2}[.)]\s/gm, ''), bruto, clin, evol, res, p.laudo || '', strip(SKILL.tomografias), hojeStr);
+    const bad = inventados(p.atencao.replace(/^\s*\d{1,2}[.)]\s/gm, '').replace(/\bQ\d{1,3}\b/g, ' ').replace(/\b\d{1,2}:\d{2}\b/g, ' '), bruto, clin, evol, res, p.laudo || '', strip(SKILL.tomografias), hojeStr, vid ? `${vid.nQ} ${vid.nM} ${imgs.length}` : String(imgs.length));
     if (bad.length) {
       const lista = [...new Set(bad.map(b => `${b.tipo} "${b.txt}"`))].slice(0, 8).join('; ');
       pts.unshift(imgs.length ? `ATENÇÃO: há na análise o que não está no texto colado (${lista}). Se não veio de algo escrito na imagem, é erro: confira.` : `ATENÇÃO: a IA escreveu o que não está no laudo nem na clínica (${lista}). Está marcado em vermelho: confira antes de usar.`);
     }
+    if (vid) pts.unshift(`Vídeo: a IA viu ${vid.nQ} quadros da gravação, não a série inteira. O que não apareceu nos quadros não foi visto.`);
     if (imgs.length) pts.unshift('Leitura de imagem por IA é rascunho, nunca laudo: confira na estação ou com a radiologia.');
     if (clin) pts.unshift('Clínica: usei o prontuário da 1ª aba — confira se é do mesmo paciente.');
     tcIa = { atencao: p.atencao, pront, exames, pontos: [...new Set(pts)], bad };
@@ -4111,6 +4287,7 @@ async function runTcIA() {
     else { iast.textContent = 'Não consegui analisar com IA' + (e && e.message ? ` (${e.message})` : '') + '. O resultado local continua aqui.'; if (!tcIa) tcView = 'local'; }
   } finally { clearInterval(relogio); if (my === tcCtrl || my.signal.aborted) tcCtrl = null; render(); }
 }
+addEventListener('hashchange', () => { if (/^#(?:tc|tomografias?)$/i.test(location.hash) && aba !== 'tc') setTab('tc'); });
 /*</tc-ui>*/
 iaBtn.addEventListener('click', () => (aba === 'tc' ? runTcIA() : runIA()));
 if (SKILL && window.claude && typeof window.claude.use === 'function') {
@@ -4118,23 +4295,23 @@ if (SKILL && window.claude && typeof window.claude.use === 'function') {
     if (!s) return;
     sample = s; iarow.hidden = false;
     hints.nota = 'Local (na hora): reorganiza e formata sem enviar nada. IA (botão): aplica a skill inteira, reescreve HPMA e evolução e enxuga pelo foco cirúrgico.';
-    hints.tc = 'Local (na hora): separa o que o laudo cita, nega e não menciona. IA (botão): cruza com a clínica e, com imagem anexada, faz a impressão da equipe em rascunho. Leitura de imagem por IA nunca é laudo: confira na estação.';
+    hints.tc = 'Local (na hora): separa o que o laudo cita, nega e não menciona. IA (botão): cruza com a clínica e, com imagem ou vídeo anexado, faz a impressão da equipe em rascunho. Leitura de imagem por IA nunca é laudo: confira na estação.';
     syncBtn();
     try { Promise.resolve(s.limits()).then(l => { const im = l && l.images; imgMax = im ? (im.maxCount || 0) : 0; tcImgRow.hidden = !(imgMax > 0 && SKILL.tomografias); }).catch(() => {}); } catch (e) {}
-    foot.textContent = 'Modo local: o texto não sai deste navegador e não é salvo. Modo IA: o texto e as imagens anexadas vão para o Claude da sua conta, como numa conversa. Atalho: Ctrl+Enter copia com negrito.';
+    foot.textContent = 'Modo local: o texto não sai deste navegador e não é salvo. Modo IA: o texto, as imagens e os quadros do vídeo anexados vão para o Claude da sua conta, como numa conversa. Atalho: Ctrl+Enter copia com negrito.';
   }).catch(() => {});
 }
 if (SKILL && /^https:\/\//.test(GH_URL)) { ghLink.href = GH_URL; ghLink.textContent = GH_URL.replace(/^https:\/\//, '').replace(/\/$/, ''); ghRow.hidden = false; }
 if (!SKILL && /^https:\/\//.test(AI_URL)) {
   iaLink.href = AI_URL; iaLink.hidden = false;
   hints.nota = 'Versão local: reorganiza e formata na hora, sem enviar o texto para lugar nenhum. Para reescrever HPMA e evolução, o botão abre a versão com IA no Claude com o texto já copiado.';
-  hints.tc = 'Versão local: separa o que o laudo cita, nega e não menciona, sem enviar nada. Para cruzar com a clínica e ler as imagens da TC, o botão abre a versão com IA no Claude com o texto já copiado.';
+  hints.tc = 'Versão local: separa o que o laudo cita, nega e não menciona, sem enviar nada. Para cruzar com a clínica e ler imagens ou vídeo da TC, o botão abre a versão com IA no Claude, já na aba Tomografias, com o texto copiado.';
   syncBtn();
   iaLink.addEventListener('click', () => {
     const naTc = aba === 'tc';
     const t = src.value.trim() + (hasDia() ? '\n\n=== EVOLUÇÃO DO DIA ===\n' + dia.value.trim() : '') + (naTc && hasTc() ? '\n\n=== TOMOGRAFIAS ===\n' + tcBox.value.trim() : '') + (naTc && tcClin.value.trim() ? '\n\n=== CLÍNICA DA TC ===\n' + tcClin.value.trim() : '');
     if (!t.trim()) { iast.textContent = 'Abrindo a versão com IA no Claude.'; return; }
-    const done = ok => { iast.textContent = ok ? (naTc && (hasTc() || tcClin.value.trim()) ? 'Texto copiado. No Claude, cole na caixa (Ctrl+V): o laudo vai sozinho para a aba Tomografias. Lá você anexa as imagens e toca em Analisar com IA.' : hasDia() ? 'Texto copiado. No Claude, cole na aba Prontuário (Ctrl+V): a evolução do dia vai sozinha para a aba dela. Depois toque em Atualizar evolução com IA.' : 'Texto copiado. No Claude, cole na caixa (Ctrl+V) e toque em Padronizar com IA.') : 'Abrindo a versão com IA: copie o texto daqui e cole lá.'; };
+    const done = ok => { iast.textContent = ok ? (naTc && (hasTc() || tcClin.value.trim()) ? 'Texto copiado. No Claude, cole na caixa (Ctrl+V): o laudo vai sozinho para a aba Tomografias. Lá você anexa as imagens ou o vídeo e toca em Analisar com IA.' : hasDia() ? 'Texto copiado. No Claude, cole na aba Prontuário (Ctrl+V): a evolução do dia vai sozinha para a aba dela. Depois toque em Atualizar evolução com IA.' : 'Texto copiado. No Claude, cole na caixa (Ctrl+V) e toque em Padronizar com IA.') : 'Abrindo a versão com IA: copie o texto daqui e cole lá.'; };
     try { navigator.clipboard.writeText(t).then(() => done(true), () => done(false)); } catch (e) { done(false); }
   });
 }
